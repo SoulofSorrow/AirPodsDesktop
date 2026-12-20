@@ -3,6 +3,7 @@ date: 2026-12-20
 type: fix
 scope: Source/Core, Source/Gui, vcpkg.json
 files:
+  - CMake/InstallerCloseRunningApp.nsh.in
   - CLAUDE.md
   - Docs/Release.md
   - Source/Application.cpp
@@ -43,7 +44,7 @@ failing updates, slow or unsafe shutdown, and features that act on the wrong dev
 
 | Area | Before | Now |
 | --- | --- | --- |
-| Binding (`Core::AirPods::Manager`) | A failed device lookup set `device_address` to 0 | The lookup repeats every 30 s (`kDeviceLookupRetryInterval`); only the user unbinds. Signal `BoundDeviceUnavailable` is removed |
+| Binding (`Core::AirPods::Manager`) | A failed device lookup set `device_address` to 0 | The lookup repeats every 30 s (`kDeviceLookupRetryInterval`). `BoundDeviceUnavailable` fires only when `LookUpPairedDevice` reports `unpaired`: radio on and every paired device read |
 | Update download (`OpenFileForDownload`) | UTF-8 path opened in the ANSI code page, failed for user names with umlauts | Wide path; open and write errors are checked. `WriteStackTraceFile` uses a wide path too |
 | Update requests (`GetFromApi`) | No timeout; quitting waited for them | 5 s connect and 15 s total timeout, cancelled through `std::stop_token`. Downloads abort below 1 KiB/s for 30 s |
 | `Helper::Timer` | `Stop()` could miss its wake-up and block for a whole interval | Waits on `std::condition_variable_any` with the stop token. Unused `ConWorker` and `IsFutureReady` are removed |
@@ -54,15 +55,16 @@ failing updates, slow or unsafe shutdown, and features that act on the wrong dev
 | Low audio latency | Stream stayed on the output that was the default at start | Follows `QMediaDevices::audioOutputsChanged` |
 | Taskbar status | Gone after an Explorer restart | `OnUpdateTimer` detects the new taskbar and attaches a new native window |
 | Ear detection | Paused only the current media session | Pauses and resumes every playing session; a refused request is no longer counted as paused |
-| Single instance | One instance for all signed-in users | `Local\` mutex decides; the `Global\` mutex stays as a marker for the installer |
+| Single instance | One instance for all signed-in users | `Local\` mutex decides; the `Global\` mutex stays as a marker. The installer checks both |
 | Tray status | "Waiting for Binding" remained after binding | `TrayIcon::Bind()` |
 | Restore Defaults | Removed the bound device | Keeps `device_address` and `tray_quick_connect_device_id` |
 | Dependencies | vcpkg baseline of 2021-12 (curl 7.80.0, cpr 1.7.2) | Baseline `2026.10.16` (curl 8.23.0, cpr 1.14.2); `magic_enum` include and `cxxopts` exception type adapted |
 
 ## Decisions
 
-- Keep the binding on a failed lookup: the lookup cannot tell "unpaired" from "adapter off", and a
-  lost binding costs the user more than a "Disconnected" status. Rejected: clearing after N failures.
+- Unbind only when the radio is on and the enumeration read every paired device; anything else may
+  be temporary. Rejected: never unbinding, which left unpaired AirPods in "Disconnected" with no
+  "Bind" button. Rejected: clearing after N failures, which still fires while the adapter is off.
 - Keep the `Global\` mutex: `CMake/InstallerCloseRunningApp.nsh.in` looks for it.
 - Detect portable copies by `Uninstall.exe`: rejected a build flag, because the installer and the
   ZIP are packaged from the same build.
@@ -92,6 +94,7 @@ Not checked: MSVC build, the Qt Test suites, AirPods hardware, and building the 
 Manual checks on Windows:
 
 1. Start with the Bluetooth adapter off, turn it on: the device connects within 30 s, still bound.
+   Remove the AirPods in the Windows Bluetooth settings: the app returns to "Waiting for Binding".
 2. Restart `explorer.exe` with the taskbar battery enabled: the battery comes back within 2 s.
 3. Play media in two applications and take both pods out: both pause and later resume.
 4. Connect the AirPods with low audio latency on: the stream moves to them (volume mixer).
@@ -100,6 +103,5 @@ Manual checks on Windows:
 
 - The updater does not verify an Authenticode signature. The releases are not signed yet; see
   "Optional Code-Signing Secrets" in `Docs/Release.md`.
-- If one user quits while another keeps running, the installer may not find the remaining instance,
-  because only the first one owns the `Global\` marker.
+- Setup closes copies of other users only through the `Global\` marker, i.e. the first user's copy.
 - `Core::Bluetooth::Device` still revokes its WinRT handlers without waiting for running ones.
