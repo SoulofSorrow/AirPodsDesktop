@@ -1,13 +1,13 @@
 [workspace]
 resolver = "2"
-members = ["crates/apd-core"]
+members = ["crates/apd-core", "crates/apd-windows"]
 
 [workspace.package]
 version = "0.8.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/SoulofSorrow/AirPodsDesktop"
-rust-version = "1.85"
+rust-version = "1.92"
 
 [workspace.dependencies]
 apd-core = { path = "crates/apd-core" }

@@ -100,6 +100,8 @@ pub struct Presentation {
     pub left_battery: BatteryPresentation,
     pub right_battery: BatteryPresentation,
     pub case_battery: BatteryPresentation,
+    /// Whether the case lid is open. Only known while both pods are in the case.
+    pub lid_opened: Option<bool>,
 }
 
 /// Keeps the status and the last state, and presents them.
@@ -167,6 +169,7 @@ impl ViewModel {
         };
 
         result.title = Some(state.display_name.clone());
+        result.lid_opened = state.case_box.is_both_pods_in_case.then_some(state.case_box.is_lid_opened);
         result.animation = Some(animation_presentation(state.model, state.color));
 
         if state.model.has_single_battery() {
@@ -322,9 +325,9 @@ pub fn animation_presentation(model: Model, color: u8) -> AnimationPresentation 
 fn build(name: &str, (width, height): (u32, u32), pods_center: f64, case_center: Option<f64>) -> AnimationPresentation {
     // Models without a charging case have no still scene.
     let still = case_center.map(|_| StillPresentation {
-        left: format!("stills/{name}/L.png"),
-        right: format!("stills/{name}/R.png"),
-        case_box: format!("stills/{name}/Case.png"),
+        left: format!("stills/{name}/L.webp"),
+        right: format!("stills/{name}/R.webp"),
+        case_box: format!("stills/{name}/Case.webp"),
     });
     AnimationPresentation {
         video: format!("animations/{name}.webm"),

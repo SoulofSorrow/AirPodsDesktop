@@ -1,32 +1,23 @@
-CMakeCache.txt
-CMakeFiles
-CMakeScripts
-Testing
-Makefile
-!/Makefile
-cmake_install.cmake
-install_manifest.txt
-compile_commands.json
-CTestTestfile.cmake
+# Rust
+/target/
 
-# Visual Studio for CMake
-#
+# Frontend
+/node_modules/
+/dist/
+
+# Tauri
+/src-tauri/gen/
+
+# Python tooling
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+
+# Editors
 .vs/
-out/
-CMakeSettings.json
+.vscode/
+.idea/
 
-# Build
-Build/
-
-# Local notes for converted video assets
-Source/Resource/Video/README.md
-
-# Local animation conversion tooling
-Tools/convert_ios_animation.py
-Tools/__pycache__/
-
-# Local one-time release and performance notes
-Docs/ReleaseNotes/0.6.0.md
-Docs/Performance.md
-
-build_release.ps1
+# Local Docker standalone files
+docker-compose*.standalone.yml
+data/

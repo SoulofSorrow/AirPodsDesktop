@@ -67,6 +67,7 @@ fn merges_matching_pod_batteries() {
     view_model.update_state(state.clone());
     assert_eq!(view_model.present().case_battery.badge, BatteryBadge::None);
     assert_eq!(view_model.present().scene, Scene::PodsInCase);
+    assert_eq!(view_model.present().lid_opened, Some(false));
 
     state.case_box.is_both_pods_in_case = false;
     state.pods.left.is_in_case = false;
@@ -100,6 +101,7 @@ fn presents_scenes_from_pod_placement() {
     view_model.update_state(state.clone());
     let presentation = view_model.present();
     assert_eq!(presentation.scene, Scene::OnePodOut);
+    assert_eq!(presentation.lid_opened, None);
     assert!(presentation.left_battery.visible && presentation.right_battery.visible);
     assert_eq!(presentation.case_battery.badge, BatteryBadge::Case);
 
