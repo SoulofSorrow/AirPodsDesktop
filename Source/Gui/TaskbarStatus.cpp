@@ -255,7 +255,10 @@ bool TaskbarStatus::Enable()
     const auto &info = optInfo.value();
 
     winId(); // makes `windowHandle()` have a value
-    windowHandle()->setParent(QWindow::fromWinId(reinterpret_cast<WId>(info.hReBarWindow32)));
+    auto *taskbarWindow = QWindow::fromWinId(reinterpret_cast<WId>(info.hReBarWindow32));
+    windowHandle()->setParent(taskbarWindow);
+    // Only now, as it may still be the parent of our window, and deleting it would delete that too.
+    delete std::exchange(_taskbarWindow, taskbarWindow);
     _hAttachedTo = info.hReBarWindow32;
     setAttribute(Qt::WA_TranslucentBackground);
     UpdatePos(info, true);

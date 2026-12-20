@@ -147,6 +147,9 @@ private:
         _isFirstTimeout{false};
     int _cachedLength{0};
     HWND _hAttachedTo{nullptr};
+    // Stands for the taskbar window that ours is a child of. Not deleted on destruction: deleting
+    // it would also delete our own window handle while the widget still uses it.
+    QWindow *_taskbarWindow{nullptr};
     QTimer _updateTimer;
     std::optional<Core::AirPods::State> _airPodsState;
     Status _status{Status::Unavailable};
