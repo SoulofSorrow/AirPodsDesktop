@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = ["crates/apd-core"]
+
+[workspace.package]
+version = "0.8.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/SoulofSorrow/AirPodsDesktop"
+rust-version = "1.85"
+
+[workspace.dependencies]
+apd-core = { path = "crates/apd-core" }
+apd-windows = { path = "crates/apd-windows" }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
