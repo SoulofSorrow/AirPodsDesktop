@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Run by Git Bash and GNU make, which do not accept CRLF.
+*.sh text eol=lf
+Makefile text eol=lf

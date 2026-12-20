@@ -28,19 +28,20 @@ Portable copies open the release page instead. Downloaded installers are kept in
 
 ## Prepare a Release
 
-1. Update the same semantic version in `CMakeLists.txt` and `vcpkg.json`.
-2. Prepare the bilingual release notes locally in the ignored
-   `Docs/ReleaseNotes/<version>.md` file.
-3. Build and test x64 `RelWithDebInfo` locally.
-4. Merge the version change into `main`.
-5. Create and push a matching annotated tag:
+Releases are made with the `Makefile` (GNU make, Git for Windows' bash on `PATH`, Visual Studio
+2022, Qt 6.8 and vcpkg). `make` alone lists the targets.
 
-   ```powershell
-   git switch main
-   git pull --ff-only
-   git tag -a v0.5.0 -m "Release v0.5.0"
-   git push origin v0.5.0
-   ```
+1. Describe the changes under `## [Unreleased]` in `CHANGELOG.md` and merge them into `main`.
+2. Check the version the release gets: `make next-version`. It is the last tag plus one patch
+   (`BUMP=minor` or `BUMP=major`, or `VERSION=v1.2.3`). A version raised by hand in
+   `CMakeLists.txt` and not released yet is used as it is.
+3. Run `make release`. It refuses a dirty tree or an existing tag, builds and runs all tests, writes
+   the version into `CMakeLists.txt` and `vcpkg.json`, turns `[Unreleased]` into the release
+   section, commits `chore: release vX.Y.Z`, tags it and pushes branch and tag atomically.
+4. When the workflow has created the draft release, run `make publish` to replace the generated
+   notes with the `CHANGELOG.md` section.
+
+`scripts/release-version.sh` does the version work: `next`, `set`, `check` and `notes`.
 
 The workflow rejects a tag whose version differs from either project file. It packages the `win64`
 installer, signs it when credentials are configured, then copies that exact installer to a

@@ -14,3 +14,4 @@ Architecture and workflow details are in `CLAUDE.md`, contributor conventions in
 | File | Purpose |
 | --- | --- |
 | `changes/2026-12-20-review-fixes.md` | Reliability fixes from a code review after v0.7.0 |
+| `changes/2026-12-20-release-makefile.md` | Release Makefile in the shared project layout |
