@@ -9,6 +9,14 @@ System::Call 'kernel32::OpenMutexW(i 0x00100000, i 0, w "Global\@PROJECT_NAME@_I
 Pop $R2
 StrCmp $R0 0 0 apd_close_found
 ; ERROR_ACCESS_DENIED still means another process owns the mutex.
+StrCmp $R2 5 apd_close_running apd_close_check_local
+
+apd_close_check_local:
+; Only the first signed-in user's copy owns the global mutex. Setup runs in the session of the
+; user who started it, so this finds that user's own copy as well.
+System::Call 'kernel32::OpenMutexW(i 0x00100000, i 0, w "Local\@PROJECT_NAME@_InstanceMutex") p.R0 ?e'
+Pop $R2
+StrCmp $R0 0 0 apd_close_found
 StrCmp $R2 5 apd_close_running apd_close_done
 
 apd_close_found:
