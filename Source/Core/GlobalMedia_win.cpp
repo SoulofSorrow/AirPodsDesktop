@@ -30,9 +30,23 @@ using namespace winrt::Windows::Media::Control;
 
 namespace Details {
 
+bool HasMediaSession(const std::wstring &processName, const std::vector<std::wstring> &appIds)
+{
+    // Desktop applications report their executable name, sometimes with a path or a prefix.
+    const auto name = Utils::Text::ToLower(processName);
+    return std::any_of(appIds.begin(), appIds.end(), [&](const std::wstring &appId) {
+        return Utils::Text::ToLower(appId).find(name) != std::wstring::npos;
+    });
+}
+
 class MediaProgramThroughVirtualKeyAbstract : public MediaProgramAbstract
 {
 public:
+    std::wstring ProcessName() const
+    {
+        return GetProcessName();
+    }
+
     enum WindowMatchingFlag : uint32_t {
         HasChildren = 0b00000001,
         NonEmptyTitle = 0b00000010,
@@ -300,9 +314,20 @@ public:
     }
 
     // One program per media session, so that e.g. a browser and a music player are both handled.
-    static std::vector<std::unique_ptr<MediaProgramAbstract>> GetAll()
+    std::wstring AppId() const
     {
-        std::vector<std::unique_ptr<MediaProgramAbstract>> result;
+        try {
+            return std::wstring{_session.SourceAppUserModelId()};
+        }
+        catch (const OS::Windows::Winrt::Exception &ex) {
+            LOG(Warn, "UniversalSystemSession get app id failed. {}", Helper::ToString(ex));
+            return {};
+        }
+    }
+
+    static std::vector<std::unique_ptr<UniversalSystemSession>> GetAll()
+    {
+        std::vector<std::unique_ptr<UniversalSystemSession>> result;
 
         try {
             const auto sessions = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
@@ -457,12 +482,20 @@ protected:
 
 auto GetAvailablePrograms()
 {
-    auto result = UniversalSystemSession::GetAll();
+    std::vector<std::unique_ptr<MediaProgramAbstract>> result;
+    std::vector<std::wstring> appIds;
+    for (auto &session : UniversalSystemSession::GetAll()) {
+        appIds.push_back(session->AppId());
+        result.emplace_back(std::move(session));
+    }
 
 #define PUSH_IF_AVAILABLE(type)                                                                    \
     {                                                                                              \
         auto ptr = std::make_unique<type>();                                                       \
-        if (ptr->IsAvailable()) {                                                                  \
+        if (HasMediaSession(ptr->ProcessName(), appIds)) {                                         \
+            LOG(Trace, L"Skip {}: controlled through its media session.", ptr->GetProgramName());  \
+        }                                                                                          \
+        else if (ptr->IsAvailable()) {                                                             \
             result.emplace_back(std::move(ptr));                                                   \
         }                                                                                          \
     }

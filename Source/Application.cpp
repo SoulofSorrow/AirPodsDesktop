@@ -245,6 +245,13 @@ void ApdApplication::ConnectAirPodsManager()
     auto *mainWindow = _mainWindow.get();
 
     connect(
+        manager, &Core::AirPods::Manager::BoundDeviceUnavailable, this,
+        [] {
+            auto settings = Core::Settings::ModifiableAccess();
+            settings->device_address = 0;
+        },
+        Qt::QueuedConnection);
+    connect(
         manager, &Core::AirPods::Manager::StateUpdated, mainWindow, &Gui::MainWindow::UpdateState);
     connect(
         manager, &Core::AirPods::Manager::StateUpdated, _trayIcon.get(),
@@ -277,6 +284,9 @@ void ApdApplication::ConnectAirPodsManager()
     connect(
         manager, &Core::AirPods::Manager::DeviceConnectionChanged, _lowAudioLatencyController.get(),
         &Core::LowAudioLatency::Controller::SetDeviceConnectedSafely);
+    connect(
+        manager, &Core::AirPods::Manager::BoundDeviceNameChanged, _lowAudioLatencyController.get(),
+        &Core::LowAudioLatency::Controller::SetDeviceNameSafely);
     connect(manager, &Core::AirPods::Manager::LidToggled, mainWindow, [mainWindow](bool opened) {
         if (opened) {
             if (Core::Settings::GetCurrent().popup_on_lid_open) {

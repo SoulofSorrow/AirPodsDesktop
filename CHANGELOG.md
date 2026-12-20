@@ -13,7 +13,7 @@ Details: [Docs/changes/2026-12-20-review-fixes.md](Docs/changes/2026-12-20-revie
 - Automatic updates work for Windows user names with umlauts or other non-ASCII characters.
 - Quitting no longer waits for slow network requests, and no longer races with Bluetooth events.
 - The log file is limited in size.
-- The low audio latency stream follows the default output device.
+- The low audio latency stream plays on the AirPods, also when they are not the default output.
 - The battery on the taskbar returns after an Explorer restart.
 - Ear detection pauses and resumes all playing media sessions.
 - Several Windows users can run the application at the same time.

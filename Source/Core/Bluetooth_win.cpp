@@ -19,6 +19,9 @@
 #include "Bluetooth_win.h"
 
 #include <functional>
+
+#include <winrt/Windows.Devices.Bluetooth.h>
+#include <winrt/Windows.Devices.Radios.h>
 #include <thread>
 
 #include "../Logger.h"
@@ -201,7 +204,50 @@ protected:
 public:
     std::vector<Device> GetDevicesByState(DeviceState state) const override
     {
+        bool complete{false};
+        return Enumerate(state, complete);
+    }
+
+    std::optional<Device> FindDevice(uint64_t address) const override
+    {
+        return LookUpPairedDevice(address).device;
+    }
+
+    DeviceLookupResult LookUpPairedDevice(uint64_t address) const
+    {
+        bool complete{false};
+        auto devices = Enumerate(Bluetooth::DeviceState::Paired, complete);
+        for (const auto &device : devices) {
+            if (device.GetAddress() == address) {
+                (void)device.GetProductId();
+                return {.device = device};
+            }
+        }
+        return {.unpaired = complete && IsRadioOn()};
+    }
+
+private:
+    static bool IsRadioOn()
+    {
+        try {
+            const auto adapter = BluetoothAdapter::GetDefaultAsync().get();
+            if (!adapter) {
+                return false;
+            }
+            const auto radio = adapter.GetRadioAsync().get();
+            return radio && radio.State() == winrt::Windows::Devices::Radios::RadioState::On;
+        }
+        catch (const OS::Windows::Winrt::Exception &ex) {
+            LOG(Warn, "Reading the Bluetooth radio state failed. {}", Helper::ToString(ex));
+            return false;
+        }
+    }
+
+    // `complete` is set when every matching device was read.
+    std::vector<Device> Enumerate(DeviceState state, bool &complete) const
+    {
         std::vector<Device> result;
+        complete = false;
 
         try {
             winrt::hstring aqsString;
@@ -227,6 +273,7 @@ public:
                 WinrtDevicesEnumeration::DeviceInformation::FindAllAsync(aqsString).get();
 
             result.reserve(collection.Size());
+            bool everyDeviceRead = true;
 
             for (uint32_t i = 0; i < collection.Size(); ++i) {
                 const auto &deviceInfo = collection.GetAt(i);
@@ -235,33 +282,24 @@ public:
                     auto device = BluetoothDevice::FromIdAsync(deviceInfo.Id()).get();
                     if (!device) {
                         LOG(Warn, "BluetoothDevice::FromIdAsync() returned no device.");
+                        everyDeviceRead = false;
                         continue;
                     }
                     result.emplace_back(std::move(device));
                 }
                 catch (const OS::Windows::Winrt::Exception &ex) {
                     LOG(Warn, "BluetoothDevice::FromIdAsync() failed. {}", Helper::ToString(ex));
+                    everyDeviceRead = false;
                 }
             }
 
+            complete = everyDeviceRead;
             return result;
         }
         catch (const OS::Windows::Winrt::Exception &ex) {
             LOG(Warn, "Bluetooth device enumeration failed. {}", Helper::ToString(ex));
             return result;
         }
-    }
-
-    std::optional<Device> FindDevice(uint64_t address) const override
-    {
-        auto devices = GetDevicesByState(Bluetooth::DeviceState::Paired);
-        for (const auto &device : devices) {
-            if (device.GetAddress() == address) {
-                (void)device.GetProductId();
-                return device;
-            }
-        }
-        return std::nullopt;
     }
 };
 } // namespace Details
@@ -276,6 +314,11 @@ std::vector<Device> GetDevicesByState(DeviceState state)
 std::optional<Device> FindDevice(uint64_t address)
 {
     return Details::DeviceManager::GetInstance().FindDevice(address);
+}
+
+DeviceLookupResult LookUpPairedDevice(uint64_t address)
+{
+    return Details::DeviceManager::GetInstance().LookUpPairedDevice(address);
 }
 } // namespace DeviceManager
 

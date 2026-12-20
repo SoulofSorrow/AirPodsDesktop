@@ -536,6 +536,8 @@ AsyncChecker::~AsyncChecker()
 
 void AsyncChecker::Start()
 {
+    // The running check reads `_stopSource`, so replace it only after that thread has ended.
+    _timer.Stop();
     _stopSource = {};
     // clang-format off
     _timer.Start(kInterval, [this] { Checker(); }, true);
