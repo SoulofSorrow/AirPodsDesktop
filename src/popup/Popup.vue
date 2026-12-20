@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -23,6 +24,7 @@ const hovered = ref(false);
 const lidOpen = ref(false);
 const still = ref<StillLayout | null>(null);
 let hideTimer: number | undefined;
+let leaveTimer: number | undefined;
 const unlisten: (() => void)[] = [];
 
 const title = computed(() => {
@@ -96,6 +98,8 @@ function armTimer(): void {
 }
 
 function show(): void {
+  // A show during the slide-out cancels hiding the window.
+  window.clearTimeout(leaveTimer);
   leaving.value = false;
   visible.value = true;
   armTimer();
@@ -107,7 +111,7 @@ function hide(): void {
   }
   clearTimer();
   leaving.value = true;
-  window.setTimeout(() => {
+  leaveTimer = window.setTimeout(() => {
     visible.value = false;
     leaving.value = false;
     api.hidePopup().catch((error: unknown) => console.error("hide_popup failed", error));
@@ -140,10 +144,15 @@ onMounted(async () => {
   );
   apply(await api.presentation());
   window.addEventListener("keydown", (event) => event.key === "Escape" && hide());
+  // The window may have been shown before the listeners were ready, e.g. at the first start.
+  if (await getCurrentWindow().isVisible()) {
+    show();
+  }
 });
 
 onBeforeUnmount(() => {
   clearTimer();
+  window.clearTimeout(leaveTimer);
   unlisten.forEach((stop) => stop());
 });
 </script>

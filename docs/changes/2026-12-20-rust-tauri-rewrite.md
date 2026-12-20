@@ -57,9 +57,9 @@ cargo check --workspace --target x86_64-pc-windows-msvc   # from Linux
 make build                                   # installer on Windows
 ```
 
-Verified on Linux: `cargo test -p apd-core` (50 tests), clippy with `-D warnings` for
-`x86_64-pc-windows-msvc`, the pure `src-tauri` modules (`battery_icon`, `i18n`), `vue-tsc`, `vitest`,
-and screenshots of the popup and settings in Chromium with mocked commands. The app itself and the
+Verified on Linux: `cargo test -p apd-core` (50 tests), `vitest` (9 tests, including the popup's
+hide timers), clippy with `-D warnings` for
+`x86_64-pc-windows-msvc`, the pure `src-tauri` modules (`battery_icon`, `i18n`), `vue-tsc`, and screenshots of the popup and settings in Chromium with mocked commands. The app itself and the
 installer were not run on Windows yet.
 
 ## Follow-ups
