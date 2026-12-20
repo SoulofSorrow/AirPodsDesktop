@@ -1,0 +1,64 @@
+:root {
+  color-scheme: light dark;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  --accent: #0067c0;
+  --battery-normal: #34c759;
+  --battery-alarm: #ff3b30;
+}
+:root[data-theme="light"] {
+  --window-background: #f5f5f7;
+  --surface: #ffffff;
+  --separator: #d1d1d6;
+  --text: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --control-border: #c7c7cc;
+  --main-surface: #ffffff;
+  --main-text: #1b1b1b;
+  --close-background: #eeeeef;
+  --close-hover: #e4e4e5;
+  --close-glyph: #838387;
+  --battery-border: #8e8e93;
+}
+:root[data-theme="dark"] {
+  --accent: #4cc2ff;
+  --window-background: #1c1c1e;
+  --surface: #2c2c2e;
+  --separator: #38383a;
+  --text: #f5f5f7;
+  --text-secondary: #aeaeb2;
+  --control-border: #545458;
+  --main-surface: #1c1c1e;
+  --main-text: #f2f2f7;
+  --close-background: #2c2c2e;
+  --close-hover: #3a3a3c;
+  --close-glyph: #a1a1a6;
+  --battery-border: #636366;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  user-select: none;
+}
+body.popup {
+  background: transparent;
+  overflow: hidden;
+}
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.25s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}

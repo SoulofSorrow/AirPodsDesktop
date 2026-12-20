@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/apd-core", "crates/apd-windows"]
+members = ["crates/apd-core", "crates/apd-windows", "src-tauri"]
 
 [workspace.package]
 version = "0.8.0"
