@@ -18,9 +18,12 @@
 
 #pragma once
 
+#include <fstream>
 #include <string>
 #include <optional>
+#include <stop_token>
 
+#include <QDir>
 #include <QString>
 #include <QVersionNumber>
 
@@ -51,6 +54,8 @@ namespace Details {
 std::optional<ReleaseInfo> ParseSingleReleaseResponse(const std::string &text);
 std::optional<ReleaseInfo> ParseMultipleReleasesResponseFirst(const std::string &text);
 bool IsCompatibleInstallerAsset(const QString &fileName, const QString &systemName);
+bool IsPortableInstallation(const QDir &applicationDir);
+std::ofstream OpenFileForDownload(const QString &filePath);
 bool VerifyFileSha256(const QString &filePath, const QString &expectedSha256);
 
 } // namespace Details
@@ -59,7 +64,10 @@ QVersionNumber ToVersionNumber(QString str);
 
 QVersionNumber GetLocalVersion();
 
-std::optional<ReleaseInfo> FetchUpdateRelease();
+// Removes the installers that earlier updates left in the temporary directory.
+void RemoveDownloadedInstallers(const QDir &tempDir = QDir::temp());
+
+std::optional<ReleaseInfo> FetchUpdateRelease(std::stop_token stopToken = {});
 bool DownloadInstall(const ReleaseInfo &info, const FnProgress &progressCallback);
 
 class AsyncChecker
@@ -78,6 +86,8 @@ private:
     constexpr static auto kInterval = 1h;
 
     FnCallback _callback;
+    // Declared before the timer, whose thread reads it.
+    std::stop_source _stopSource;
     Helper::Timer _timer;
     bool _isFirst = true;
 

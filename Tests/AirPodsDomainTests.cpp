@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QImage>
 #include <QRegularExpression>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 
 #include <Config.h>
@@ -270,6 +271,9 @@ private Q_SLOTS:
     void RejectsReleaseMetadataFromAnotherRepository();
     void RejectsUpdateAssetsWithoutDigest();
     void VerifiesUpdateFileDigest();
+    void DownloadsToNonAsciiPaths();
+    void RemovesDownloadedInstallers();
+    void DetectsPortableInstallations();
     void PresentsMainWindowLifecycleStates();
     void PresentsMainWindowDeviceState();
     void PresentsMainWindowCaseBattery();
@@ -282,6 +286,7 @@ private Q_SLOTS:
     void MapsMainWindowAnimationResources();
     void ConvertsTaskbarGeometryAcrossDpiBoundaries();
     void TreatsInaccessibleInstanceMutexAsRunning();
+    void StopsTimersPromptly();
 };
 
 void AirPodsDomainTests::RejectsMalformedPackets()
@@ -1334,6 +1339,52 @@ void AirPodsDomainTests::VerifiesUpdateFileDigest()
         file.fileName(), "0000000000000000000000000000000000000000000000000000000000000000"));
 }
 
+void AirPodsDomainTests::DownloadsToNonAsciiPaths()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    // "Müller" and a CJK name: the latter is not representable in a Western ANSI code page.
+    const QDir directory{
+        root.filePath(QString::fromUtf8("M\xC3\xBCller \xE7\x94\xA8\xE6\x88\xB7"))};
+    QVERIFY(directory.mkpath("."));
+    const auto filePath = directory.filePath("installer.exe");
+
+    auto file = Core::Update::Details::OpenFileForDownload(filePath);
+    QVERIFY(file.is_open());
+    file << "test";
+    file.close();
+
+    QVERIFY(Core::Update::Details::VerifyFileSha256(
+        filePath, "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"));
+}
+
+void AirPodsDomainTests::RemovesDownloadedInstallers()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const QDir tempDir{root.path()};
+    const auto leftover = QString{CONFIG_PROGRAM_NAME} + "-update-abc123";
+    QVERIFY(tempDir.mkpath(leftover + "/nested"));
+    QVERIFY(tempDir.mkpath("unrelated"));
+
+    Core::Update::RemoveDownloadedInstallers(tempDir);
+
+    QVERIFY(!tempDir.exists(leftover));
+    QVERIFY(tempDir.exists("unrelated"));
+}
+
+void AirPodsDomainTests::DetectsPortableInstallations()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(Core::Update::Details::IsPortableInstallation(QDir{root.path()}));
+
+    QFile uninstaller{root.filePath("Uninstall.exe")};
+    QVERIFY(uninstaller.open(QIODevice::WriteOnly));
+    uninstaller.close();
+    QVERIFY(!Core::Update::Details::IsPortableInstallation(QDir{root.path()}));
+}
+
 void AirPodsDomainTests::PresentsMainWindowLifecycleStates()
 {
     Gui::MainWindowViewModel viewModel;
@@ -1929,7 +1980,7 @@ void AirPodsDomainTests::TreatsInaccessibleInstanceMutexAsRunning()
     // non-elevated launch may not open its mutex and gets ERROR_ACCESS_DENIED instead of
     // ERROR_ALREADY_EXISTS. A DACL that only grants SYSTEM access stands in for that here.
     const auto deniedName = QString{"AirPodsDesktopTests_Denied_%1"}.arg(pid);
-    const auto deniedMutexName = ("Global\\" + deniedName + "_InstanceMutex").toStdWString();
+    const auto deniedMutexName = ("Local\\" + deniedName + "_InstanceMutex").toStdWString();
 
     PSECURITY_DESCRIPTOR descriptor = nullptr;
     QVERIFY(ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -1944,6 +1995,28 @@ void AirPodsDomainTests::TreatsInaccessibleInstanceMutexAsRunning()
     QVERIFY(!Utils::Process::SingleInstance(deniedName));
 
     CloseHandle(owner);
+
+    // The installer marker of another user's session must not keep this user from starting.
+    const auto otherName = QString{"AirPodsDesktopTests_OtherSession_%1"}.arg(pid);
+    const auto otherMutexName = ("Global\\" + otherName + "_InstanceMutex").toStdWString();
+    HANDLE other = CreateMutexW(nullptr, FALSE, otherMutexName.c_str());
+    QVERIFY(other != nullptr);
+    QVERIFY(Utils::Process::SingleInstance(otherName));
+
+    CloseHandle(other);
+}
+
+void AirPodsDomainTests::StopsTimersPromptly()
+{
+    // A stop request right before the thread starts to wait must not be lost; otherwise `Stop()`
+    // blocks for the whole interval.
+    const auto begin = std::chrono::steady_clock::now();
+    for (int i = 0; i < 500; ++i) {
+        Helper::Timer timer;
+        timer.Start(1h, [] {});
+        timer.Stop();
+    }
+    QVERIFY(std::chrono::steady_clock::now() - begin < 30s);
 }
 
 QTEST_GUILESS_MAIN(AirPodsDomainTests)

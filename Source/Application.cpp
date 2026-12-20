@@ -172,6 +172,7 @@ bool ApdApplication::Prepare(int argc, char *argv[])
     LOG(Info, "Opts: {}", opts);
 
     Logger::CleanUpOldLogFiles();
+    Core::Update::RemoveDownloadedInstallers();
 
     if (!Gui::RegisterAnimationResources()) {
         LOG(Warn, "Animations.rcc could not be loaded. The popup will show no device picture.");
@@ -243,13 +244,6 @@ void ApdApplication::ConnectAirPodsManager()
     auto *manager = _airPodsManager.get();
     auto *mainWindow = _mainWindow.get();
 
-    connect(
-        manager, &Core::AirPods::Manager::BoundDeviceUnavailable, this,
-        [] {
-            auto settings = Core::Settings::ModifiableAccess();
-            settings->device_address = 0;
-        },
-        Qt::QueuedConnection);
     connect(
         manager, &Core::AirPods::Manager::StateUpdated, mainWindow, &Gui::MainWindow::UpdateState);
     connect(
@@ -438,7 +432,7 @@ void ApdApplication::OnDeviceAddressChanged(uint64_t address)
     }
     else {
         emit _mainWindow->BindSafely();
-        _trayIcon->Disconnect();
+        _trayIcon->Bind();
         _taskbarStatus->Disconnect();
     }
 

@@ -18,6 +18,7 @@
 
 #include "Bluetooth_win.h"
 
+#include <functional>
 #include <thread>
 
 #include "../Logger.h"
@@ -26,8 +27,6 @@
 #include "OS/Windows.h"
 
 namespace Core::Bluetooth {
-
-using namespace std::placeholders;
 
 using namespace WinrtFoundation;
 using namespace WinrtBluetooth;
@@ -234,6 +233,10 @@ public:
 
                 try {
                     auto device = BluetoothDevice::FromIdAsync(deviceInfo.Id()).get();
+                    if (!device) {
+                        LOG(Warn, "BluetoothDevice::FromIdAsync() returned no device.");
+                        continue;
+                    }
                     result.emplace_back(std::move(device));
                 }
                 catch (const OS::Windows::Winrt::Exception &ex) {
@@ -244,6 +247,7 @@ public:
             return result;
         }
         catch (const OS::Windows::Winrt::Exception &ex) {
+            LOG(Warn, "Bluetooth device enumeration failed. {}", Helper::ToString(ex));
             return result;
         }
     }
@@ -281,24 +285,46 @@ std::optional<Device> FindDevice(uint64_t address)
 
 AdvertisementWatcher::AdvertisementWatcher()
 {
-    _bleWatcher.Received(std::bind(&AdvertisementWatcher::OnReceived, this, _2));
-    _bleWatcher.Stopped(std::bind(&AdvertisementWatcher::OnStopped, this, _2));
+    _handlerGuard->owner = this;
+
+    const auto guarded = [this](auto method) {
+        return [guard = _handlerGuard, method](const auto &, const auto &args) {
+            std::shared_lock<std::shared_mutex> lock{guard->mutex};
+            if (guard->owner != nullptr) {
+                std::invoke(method, *guard->owner, args);
+            }
+        };
+    };
+    _tokenReceived = _bleWatcher.Received(guarded(&AdvertisementWatcher::OnReceived));
+    _tokenStopped = _bleWatcher.Stopped(guarded(&AdvertisementWatcher::OnStopped));
 }
 
 AdvertisementWatcher::~AdvertisementWatcher()
 {
-    if (!_stop) {
-        _destroy = true;
-        Stop();
-        std::unique_lock<std::mutex> lock{_conVarMutex};
-        _destroyConVar.wait_for(lock, 1s);
+    try {
+        _bleWatcher.Received(_tokenReceived);
+        _bleWatcher.Stopped(_tokenStopped);
     }
+    catch (const OS::Windows::Winrt::Exception &ex) {
+        LOG(Warn, "Revoke adv watcher handlers exception: {}", Helper::ToString(ex));
+    }
+
+    // Also wakes a handler that waits to restart the watcher.
+    Stop();
+
+    std::unique_lock<std::shared_mutex> lock{_handlerGuard->mutex};
+    _handlerGuard->owner = nullptr;
 }
 
 bool AdvertisementWatcher::Start()
 {
+    _stop = false;
+    return StartWatcher();
+}
+
+bool AdvertisementWatcher::StartWatcher()
+{
     try {
-        _stop = false;
         _lastStartTime = std::chrono::steady_clock::now();
 
         std::lock_guard<std::mutex> lock{_mutex};
@@ -316,7 +342,10 @@ bool AdvertisementWatcher::Start()
 bool AdvertisementWatcher::Stop()
 {
     try {
-        _stop = true;
+        {
+            std::lock_guard<std::mutex> lock{_conVarMutex};
+            _stop = true;
+        }
         _stopConVar.notify_all();
 
         std::lock_guard<std::mutex> lock{_mutex};
@@ -418,14 +447,12 @@ void AdvertisementWatcher::OnStopped(const BluetoothLEAdvertisementWatcherStoppe
 
     CbStateChanged().Invoke(State::Stopped, optError);
 
-    if (!_destroy) {
-        do {
-            std::unique_lock<std::mutex> lock{_conVarMutex};
-            _stopConVar.wait_until(lock, _lastStartTime.load() + kRetryInterval);
-        } while (!_stop && !Start());
-    }
-    else {
-        _destroyConVar.notify_all();
-    }
+    do {
+        std::unique_lock<std::mutex> lock{_conVarMutex};
+        const auto retryTime = _lastStartTime.load() + kRetryInterval;
+        if (_stopConVar.wait_until(lock, retryTime, [this] { return _stop.load(); })) {
+            return;
+        }
+    } while (!StartWatcher());
 }
 } // namespace Core::Bluetooth

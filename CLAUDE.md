@@ -75,7 +75,8 @@ Bluetooth radio or a window. Animation and UI rendering tests additionally link 
 4. `Details::StateManager::OnAdvReceived` merges the two sides, applies the `rssi_min` floor, and
    arms 10s "lost" / per-side reset timers. It emits an `UpdateEvent { oldState, newState }`.
 5. `Manager` raises Qt signals — `StateUpdated`, `Disconnected`, `LidToggled`,
-   `ScannerAvailabilityChanged`, `BoundDeviceUnavailable`.
+   `ScannerAvailabilityChanged`. A bound device that cannot be found is looked up again every 30s;
+   the binding itself is only removed by the user.
 6. `ApdApplication::ConnectAirPodsManager()` is the single fan-out point: it wires those signals to
    `MainWindow`, `TrayIcon`, and `TaskbarStatus`. Look there first to trace any UI update.
 7. Ear detection: `Manager::OnBothInEar` calls `Core::GlobalMedia::Play()` / `Pause()` (Windows
@@ -140,7 +141,7 @@ queues the work onto the GUI thread. **Never touch a widget directly from a work
 `*Safely` signal instead.** Custom types crossing a queued connection need `qRegisterMetaType` (see
 `Core::AirPods::State` in `ApdApplication::Prepare`).
 
-Shared primitives live in `Source/Helper.h`: `Helper::Timer`, `Helper::ConWorker`, `Helper::Callback`,
+Shared primitives live in `Source/Helper.h`: `Helper::Timer`, `Helper::Callback`,
 `Helper::Sides<T>` (a left/right pair), `Helper::Singleton`, `Helper::ToString<T>`.
 
 Logging is `LOG(Info, "fmt {}", args)` (spdlog, compiled in at trace level; `--trace` enables it at
@@ -178,6 +179,7 @@ the `--print-all-locales` launch option.
 from any other repository, selects the `.exe` release asset matching the compiled CPack architecture,
 and verifies its SHA-256 against the release digest before executing it. `AsyncChecker` polls hourly.
 Qt 6 builds select `win64`; legacy clients select the signed `win32-bridge` alias.
+Portable copies (no `Uninstall.exe` beside the executable) are sent to the release page instead.
 
 The version must be identical in `project(... VERSION ...)` in `CMakeLists.txt` and `version-string`
 in `vcpkg.json`; a `v*.*.*` tag must match both. CI fails the build otherwise. Full process is in
