@@ -43,6 +43,11 @@ namespace Details {
 
 enum class ActionId : uint32_t { Play, Pause };
 
+// Whether one of the media sessions, given by their `SourceAppUserModelId`, belongs to the process.
+// Such a program is controlled through its session; pressing its play key as well would toggle the
+// playback right back.
+bool HasMediaSession(const std::wstring &processName, const std::vector<std::wstring> &appIds);
+
 class MediaProgramAbstract
 {
 public:

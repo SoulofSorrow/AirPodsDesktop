@@ -15,6 +15,8 @@
 
 #include <Config.h>
 #include "Source/Core/AirPods.h"
+#include "Source/Core/GlobalMedia_win.h"
+#include "Source/Core/LowAudioLatency.h"
 #include "Source/Core/Settings.h"
 #include "Source/Core/SettingsRepository.h"
 #include "Source/Core/Update.h"
@@ -258,6 +260,8 @@ private Q_SLOTS:
     void TraceReplayPausesOnceAndResumesOnce();
     void TraceReplayFollowsAlternatingBroadcaster();
     void PackagesCompatibleLowLatencySilence();
+    void ChoosesTheBoundAudioOutput();
+    void SkipsMediaPlayersWithASession();
     void LoadsSettingsThroughRepository();
     void MigratesLegacySettingsRepository();
     void PreservesExistingSettingsDuringMigration();
@@ -397,6 +401,28 @@ void AirPodsDomainTests::ResolvesAirPodsMaxUsbCDisplayName()
     QCOMPARE(
         Core::AirPods::Details::ResolveDisplayName("AirPods Max", Model::AirPods_Max),
         QString{"AirPods Max"});
+}
+
+void AirPodsDomainTests::SkipsMediaPlayersWithASession()
+{
+    using Core::GlobalMedia::Details::HasMediaSession;
+
+    QVERIFY(HasMediaSession(L"QQMusic.exe", {L"Chrome", L"QQMUSIC.EXE"}));
+    QVERIFY(HasMediaSession(L"cloudmusic.exe", {L"C:\\Apps\\cloudmusic.exe"}));
+    QVERIFY(!HasMediaSession(L"KuGou.exe", {L"Spotify.exe", L""}));
+    QVERIFY(!HasMediaSession(L"KuGou.exe", {}));
+}
+
+void AirPodsDomainTests::ChoosesTheBoundAudioOutput()
+{
+    using Core::LowAudioLatency::FindOutputFor;
+
+    const QStringList outputs{"Speakers (Realtek(R) Audio)", "Headphones (Julian's AirPods Pro)"};
+    QCOMPARE(FindOutputFor(outputs, "Julian's AirPods Pro"), qsizetype{1});
+    QCOMPARE(FindOutputFor(outputs, "julian's airpods pro"), qsizetype{1});
+    // No match and no name fall back to the default output.
+    QCOMPARE(FindOutputFor(outputs, "AirPods Max"), qsizetype{-1});
+    QCOMPARE(FindOutputFor(outputs, ""), qsizetype{-1});
 }
 
 void AirPodsDomainTests::PackagesCompatibleLowLatencySilence()
