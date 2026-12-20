@@ -46,7 +46,7 @@ configure: ## Configure CMake with tests enabled (QT_ROOT=, VCPKG_ROOT=)
 		-DCMAKE_PREFIX_PATH="$(QT_ROOT)" \
 		-DAPD_BUILD_TESTS=ON
 
-build: configure ## Build the application and the tests ($(CONFIG))
+build: configure ## Build the application and the tests (CONFIG=RelWithDebInfo by default)
 	cmake --build "$(BUILD_DIR)" --config "$(CONFIG)"
 
 test: build ## Run all test suites (same as CI)
