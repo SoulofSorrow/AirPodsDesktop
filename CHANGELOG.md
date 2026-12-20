@@ -3,7 +3,7 @@
 Changes up to v0.7.0 are described in the
 [GitHub releases](https://github.com/SpriteOvO/AirPodsDesktop/releases).
 
-## [Unreleased]
+## [0.7.1] - 2026-12-20
 
 Details: [Docs/changes/2026-12-20-review-fixes.md](Docs/changes/2026-12-20-review-fixes.md)
 
