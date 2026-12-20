@@ -1,12 +1,13 @@
 # Local build, test and release helpers. Run on Windows from Git Bash with GNU make.
 #
+#   make            lists the targets
 #   make build VCPKG_ROOT=C:/vcpkg QT_ROOT=C:/Qt/6.8.3/msvc2022_64
 #   make test
 #   make tag
 
 SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
-.DEFAULT_GOAL := build
+.DEFAULT_GOAL := help
 
 BUILD_DIR ?= Build
 CONFIG ?= RelWithDebInfo
@@ -18,7 +19,17 @@ VERSION := $(shell sed -nE 's/^[[:space:]]*VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1
 TAG := v$(VERSION)
 NOTES := $(BUILD_DIR)/release-notes-$(VERSION).md
 
-.PHONY: configure build test check-release tag
+.PHONY: help configure build test check-release tag
+
+help:
+	@echo "Targets (version $(VERSION), build directory $(BUILD_DIR)):"
+	@echo "  configure      Configure CMake with tests enabled"
+	@echo "  build          Configure and build ($(CONFIG))"
+	@echo "  test           Build and run all tests"
+	@echo "  check-release  Check that $(TAG) can be released"
+	@echo "  tag            Test, push $(TAG) and fill in the release notes from CHANGELOG.md"
+	@echo
+	@echo "Variables: VCPKG_ROOT=$(VCPKG_ROOT) QT_ROOT=$(QT_ROOT) CONFIG=$(CONFIG) REMOTE=$(REMOTE)"
 
 configure:
 	cmake -S . -B "$(BUILD_DIR)" -G "Visual Studio 17 2022" -A x64 \
