@@ -52,9 +52,9 @@ failing updates, slow or unsafe shutdown, and features that act on the wrong dev
 | Portable copies | The updater ran the installer, which added a second copy | `IsPortableInstallation` (no `Uninstall.exe` beside the executable) leads to the release page |
 | `AdvertisementWatcher` | Handlers could run on a destroyed object | Handlers are revoked and go through `HandlerGuard`; the destructor waits for running ones |
 | Log file | Unlimited size, two warnings per foreign AirPods packet | `rotating_file_sink_mt`, 5 MiB per file, two old files; rejected packets are logged at trace level |
-| Low audio latency | Stream stayed on the output that was the default at start | Follows `QMediaDevices::audioOutputsChanged` |
+| Low audio latency | Stream stayed on the output that was the default at start | Plays on the endpoint whose description contains the bound device's Bluetooth name (`FindOutputFor`), else on the default output; re-chosen on `QMediaDevices::audioOutputsChanged` |
 | Taskbar status | Gone after an Explorer restart | `OnUpdateTimer` detects the new taskbar and attaches a new native window |
-| Ear detection | Paused only the current media session | Pauses and resumes every playing session; a refused request is no longer counted as paused |
+| Ear detection | Paused only the current media session | Pauses and resumes every playing session; a refused request is no longer counted as paused. QQMusic, NetEase and KuGou get no play key press when they have a session (`HasMediaSession`) |
 | Single instance | One instance for all signed-in users | `Local\` mutex decides; the `Global\` mutex stays as a marker. The installer checks both |
 | Tray status | "Waiting for Binding" remained after binding | `TrayIcon::Bind()` |
 | Restore Defaults | Removed the bound device | Keeps `device_address` and `tray_quick_connect_device_id` |
@@ -80,7 +80,8 @@ ctest --test-dir Build -C RelWithDebInfo --output-on-failure
 
 New tests: `DownloadsToNonAsciiPaths`, `RemovesDownloadedInstallers`,
 `DetectsPortableInstallations`, `StopsTimersPromptly`, `BindingReplacesTheWaitingTrayStatus`,
-`RestoringDefaultsKeepsTheChosenDevices`.
+`RestoringDefaultsKeepsTheChosenDevices`, `SkipsMediaPlayersWithASession`,
+`ChoosesTheBoundAudioOutput`.
 
 Checked without a Windows build:
 
@@ -97,7 +98,9 @@ Manual checks on Windows:
    Remove the AirPods in the Windows Bluetooth settings: the app returns to "Waiting for Binding".
 2. Restart `explorer.exe` with the taskbar battery enabled: the battery comes back within 2 s.
 3. Play media in two applications and take both pods out: both pause and later resume.
-4. Connect the AirPods with low audio latency on: the stream moves to them (volume mixer).
+4. With speakers as the default output, connect the AirPods with low audio latency on: the
+   stream plays on the AirPods (volume mixer).
+5. Play in QQMusic, NetEase or KuGou and take the pods out: playback pauses and stays paused.
 
 ## Follow-ups
 
