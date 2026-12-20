@@ -156,6 +156,7 @@ void Manager::OnBoundDeviceAddressChanged(uint64_t address)
     _lidTracker.Reset();
     _earDetection.Reset();
     emit DeviceConnectionChanged(false);
+    emit BoundDeviceNameChanged({});
     QMetaObject::invokeMethod(this, [this] { StopScanner(); }, Qt::QueuedConnection);
 
     if (address == 0) {
@@ -207,6 +208,7 @@ void Manager::CompleteBoundDeviceLookup(uint64_t address, Bluetooth::DeviceLooku
 
     _boundDevice = std::move(result.device);
     _boundModel = AppleCP::AirPods::GetModel(_boundDevice->GetProductId());
+    emit BoundDeviceNameChanged(QString::fromStdString(_boundDevice->GetName()));
 
     _deviceName = QString::fromStdString([&] {
         auto name = _boundDevice->GetName();

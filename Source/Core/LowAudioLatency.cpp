@@ -25,10 +25,25 @@
 
 namespace Core::LowAudioLatency {
 
+qsizetype FindOutputFor(const QStringList &outputDescriptions, const QString &deviceName)
+{
+    if (deviceName.isEmpty()) {
+        return -1;
+    }
+    // Windows names an endpoint after the device, e.g. "Headphones (Julian's AirPods Pro)".
+    for (qsizetype i = 0; i < outputDescriptions.size(); ++i) {
+        if (outputDescriptions.at(i).contains(deviceName, Qt::CaseInsensitive)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 Controller::Controller(QObject *parent) : QObject{parent}
 {
     connect(this, &Controller::ControlSafely, this, &Controller::Control);
     connect(this, &Controller::SetDeviceConnectedSafely, this, &Controller::SetDeviceConnected);
+    connect(this, &Controller::SetDeviceNameSafely, this, &Controller::SetDeviceName);
 
     _initTimer.setInterval(kRetryInterval);
     _initTimer.callOnTimeout([this] {
@@ -58,7 +73,7 @@ bool Controller::Initialize()
     }
 
     _mediaPlayer = std::make_unique<QMediaPlayer>();
-    _audioOutput = std::make_unique<QAudioOutput>();
+    _audioOutput = std::make_unique<QAudioOutput>(PreferredOutput());
 
     connect(
         _mediaPlayer.get(), &QMediaPlayer::errorOccurred, this,
@@ -143,8 +158,26 @@ void Controller::SetDeviceConnected(bool connected)
     StartWhenReady();
 }
 
-// `QAudioOutput` keeps the device that was the default when it was created. The AirPods usually
-// become the default a moment after they connect, so follow the default device.
+void Controller::SetDeviceName(const QString &name)
+{
+    _deviceName = name;
+    OnAudioOutputsChanged();
+}
+
+QAudioDevice Controller::PreferredOutput() const
+{
+    const auto outputs = QMediaDevices::audioOutputs();
+    QStringList descriptions;
+    for (const auto &output : outputs) {
+        descriptions.push_back(output.description());
+    }
+
+    const auto index = FindOutputFor(descriptions, _deviceName);
+    return index >= 0 ? outputs.at(index) : QMediaDevices::defaultAudioOutput();
+}
+
+// `QAudioOutput` keeps the device it was created with. The AirPods' endpoint usually appears a
+// moment after they connect, and they need not be the default output, so pick the endpoint again.
 //
 void Controller::OnAudioOutputsChanged()
 {
@@ -157,13 +190,13 @@ void Controller::OnAudioOutputsChanged()
         return;
     }
 
-    const auto defaultDevice = QMediaDevices::defaultAudioOutput();
-    if (defaultDevice.isNull() || _audioOutput->device() == defaultDevice) {
+    const auto preferred = PreferredOutput();
+    if (preferred.isNull() || _audioOutput->device() == preferred) {
         return;
     }
 
-    LOG(Info, "LowAudioLatency: Default audio output changed; moving the stream.");
-    _audioOutput->setDevice(defaultDevice);
+    LOG(Info, "LowAudioLatency: Moving the stream to '{}'.", preferred.description());
+    _audioOutput->setDevice(preferred);
     Start();
 }
 

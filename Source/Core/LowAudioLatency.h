@@ -30,6 +30,9 @@ using namespace std::chrono_literals;
 
 namespace Core::LowAudioLatency {
 
+// Index of the output whose description names the device, or -1 to use the default output.
+qsizetype FindOutputFor(const QStringList &outputDescriptions, const QString &deviceName);
+
 class Controller : public QObject
 {
     Q_OBJECT
@@ -41,6 +44,7 @@ public:
 Q_SIGNALS:
     void ControlSafely(bool enable);
     void SetDeviceConnectedSafely(bool connected);
+    void SetDeviceNameSafely(const QString &name);
 
 private:
     constexpr static inline auto kRetryInterval = 30s;
@@ -50,12 +54,15 @@ private:
     std::unique_ptr<QMediaDevices> _mediaDevices;
     QTimer _initTimer;
     bool _inited{false}, _enabled{false}, _deviceConnected{false};
+    QString _deviceName;
 
     bool Initialize();
     bool StartWhenReady();
     void ResetAudio();
     void Control(bool enable);
     void SetDeviceConnected(bool connected);
+    void SetDeviceName(const QString &name);
+    QAudioDevice PreferredOutput() const;
 
     void OnAudioOutputsChanged();
 

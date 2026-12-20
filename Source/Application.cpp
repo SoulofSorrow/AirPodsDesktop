@@ -284,6 +284,9 @@ void ApdApplication::ConnectAirPodsManager()
     connect(
         manager, &Core::AirPods::Manager::DeviceConnectionChanged, _lowAudioLatencyController.get(),
         &Core::LowAudioLatency::Controller::SetDeviceConnectedSafely);
+    connect(
+        manager, &Core::AirPods::Manager::BoundDeviceNameChanged, _lowAudioLatencyController.get(),
+        &Core::LowAudioLatency::Controller::SetDeviceNameSafely);
     connect(manager, &Core::AirPods::Manager::LidToggled, mainWindow, [mainWindow](bool opened) {
         if (opened) {
             if (Core::Settings::GetCurrent().popup_on_lid_open) {

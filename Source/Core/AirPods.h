@@ -281,6 +281,8 @@ Q_SIGNALS:
     void ScannerAvailabilityChanged(bool available);
     void BoundDeviceUnavailable();
     void DeviceConnectionChanged(bool connected);
+    // The Bluetooth name of the bound device, empty while none is bound or found.
+    void BoundDeviceNameChanged(const QString &name);
 };
 
 std::vector<Core::Bluetooth::Device> GetDevices();
