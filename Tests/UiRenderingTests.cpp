@@ -29,7 +29,12 @@
 #include <QTimer>
 #include <QPainter>
 
-#include <magic_enum.hpp>
+// The header moved into a directory of its own in 0.9.4.
+#if __has_include(<magic_enum/magic_enum.hpp>)
+    #include <magic_enum/magic_enum.hpp>
+#else
+    #include <magic_enum.hpp>
+#endif
 
 #include "Source/Core/QuickConnect.h"
 #include "Source/Core/SettingsRepository.h"

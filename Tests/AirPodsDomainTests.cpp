@@ -1377,7 +1377,8 @@ void AirPodsDomainTests::DownloadsToNonAsciiPaths()
 
     auto file = Core::Update::Details::OpenFileForDownload(filePath);
     QVERIFY(file.is_open());
-    file << "test";
+    // `write`, because `Logger.h` adds a `QString` overload that makes `<<` ambiguous here.
+    file.write("test", 4);
     file.close();
 
     QVERIFY(Core::Update::Details::VerifyFileSha256(
