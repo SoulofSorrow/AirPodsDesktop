@@ -1,77 +1,90 @@
 <h1 align="center">
-    <a href="https://github.com/SpriteOvO/AirPodsDesktop"><img src="/Source/Resource/Image/Icon.svg" alt="Icon" width="128"></a>
+    <img src="/Assets/Icon.svg" alt="Icon" width="128">
     <br>
     AirPodsDesktop
 </h1>
 <p align="center">Enhance your AirPods experience on Windows</p>
 <p align="center">
-    <a href="https://github.com/SpriteOvO/AirPodsDesktop/actions/workflows/windows.yml">
-        <img src="https://github.com/SpriteOvO/AirPodsDesktop/actions/workflows/windows.yml/badge.svg"/>
+    <a href="https://github.com/SoulofSorrow/AirPodsDesktop/actions/workflows/windows.yml">
+        <img src="https://github.com/SoulofSorrow/AirPodsDesktop/actions/workflows/windows.yml/badge.svg"/>
     </a>
-    <a href="https://github.com/SpriteOvO/AirPodsDesktop/releases">
-        <img src="https://img.shields.io/github/v/release/SpriteOvO/AirPodsDesktop?include_prereleases"/>
-    </a>
-    <a href="https://github.com/SpriteOvO/AirPodsDesktop/releases">
-        <img src="https://img.shields.io/github/downloads/SpriteOvO/AirPodsDesktop/total.svg"/>
-    </a>
-    <a href="https://github.com/SpriteOvO/AirPodsDesktop/compare">
-        <img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg"/>
+    <a href="https://github.com/SoulofSorrow/AirPodsDesktop/releases">
+        <img src="https://img.shields.io/github/v/release/SoulofSorrow/AirPodsDesktop?include_prereleases"/>
     </a>
     <a href="/LICENSE">
         <img src="https://img.shields.io/badge/license-GPLv3-yellow.svg"/>
     </a>
 </p>
-<p align="center">🌎 English | 🌏 <a href="/README-CN.md">简体中文</a> | 🌏 <a href="/README-TW.md">繁體中文</a> | 🌏 <a href="/README.de.md">Deutsch</a></p>
+<p align="center">English | <a href="/README.de.md">Deutsch</a></p>
 
-## 🔍 Preview
+A fork of [SpriteOvO/AirPodsDesktop](https://github.com/SpriteOvO/AirPodsDesktop), rewritten in Rust
+with [Tauri](https://tauri.app) and a Vue frontend.
+
+## Preview
 
 | Light theme | Dark theme |
 | :---: | :---: |
 | <img src="/Assets/Preview-Light.gif" alt="Light theme popup animation" width="360"> | <img src="/Assets/Preview-Dark.gif" alt="Dark theme popup animation" width="360"> |
 
-## ✨ Features
+## Features
 
-* 🔋 Battery information in the notification area.
-* 👂 Automatic ear detection and media playback control.
-* 🚀 Low audio latency mode.
-* 🌈 Animated device popups and light, dark, or system themes.
+* Battery of both pods and the case in a popup and in the tray.
+* The popup appears when the case is opened, without taking the focus from the app in use.
+* Automatic ear detection: media pauses when a pod comes out and resumes when both are back in.
+* Light, dark or system theme; 18 languages.
+* Starts with Windows if you like, and tells you about new versions.
 
-## 💻 System requirements
+Quick Connect, the taskbar battery and the low audio latency mode of version 0.7 are not ported yet.
 
-Official builds support Windows 10 1809 or newer and Windows 11 on x64. 32-bit Windows and ARM64
-are not supported. Existing Qt 5/Win32 users can migrate through the in-app updater while keeping
-their user settings.
+## System requirements
 
-## 🛠️ Build and test
+Windows 10 1809 or newer, or Windows 11, on x64. The installer downloads the Microsoft Edge WebView2
+runtime if it is missing (Windows 11 has it built in).
 
-See the [Build Instructions](/Docs/Build.md) for Windows prerequisites, build commands, and tests.
+Version 0.8 installs for the current user, next to an installed version 0.7. Start 0.8 once, so it
+takes over the binding and the settings of 0.7, then quit 0.7 and uninstall it.
 
-## 🤝 Contribute
+## Build and test
 
-*AirPodsDesktop* is an open source project, here are some ways you can contribute:
+You need [Rust](https://rustup.rs), [Node.js 22](https://nodejs.org), the Visual Studio 2022 C++
+build tools, GNU make and Git for Windows. `make` alone lists the targets.
 
-* [Open an issue](https://github.com/SpriteOvO/AirPodsDesktop/issues/new/choose) to report bugs or suggest new features.
-* [Submit a PR](https://github.com/SpriteOvO/AirPodsDesktop/compare) to fix bugs, improve documentation, or add features.
-* [Translate to other languages](/CONTRIBUTING.md#-translation-guide) or [improve existing translations](/CONTRIBUTING.md#-translation-guide).
+```bash
+make install   # frontend dependencies
+make dev       # run with hot reload
+make check     # formatting, clippy, types and all tests
+make build     # installer under target/release/bundle/nsis
+```
 
-Keep `README.md`, `README.de.md`, `README-CN.md`, and `README-TW.md` aligned in section order, features, commands, links, and credits when updating project documentation.
+The architecture and the release process are described in [docs/](/docs/README.md).
 
-## 💎 Third-party dependencies
+## Contribute
 
-* [Qt 6.8.3](https://www.qt.io/download-qt-installer) ([LGPLv3 License](https://doc.qt.io/qt-6/lgpl.html))
-* [spdlog](https://github.com/gabime/spdlog) ([MIT License](https://github.com/gabime/spdlog/blob/v1.x/LICENSE))
-* [cxxopts](https://github.com/jarro2783/cxxopts) ([MIT License](https://github.com/jarro2783/cxxopts/blob/master/LICENSE))
-* [cpr](https://github.com/whoshuu/cpr) ([MIT License](https://github.com/whoshuu/cpr/blob/master/LICENSE))
-* [json](https://github.com/nlohmann/json) ([MIT License](https://github.com/nlohmann/json/blob/develop/LICENSE.MIT))
-* [SingleApplication](https://github.com/itay-grudev/SingleApplication) ([MIT License](https://github.com/itay-grudev/SingleApplication/blob/master/LICENSE))
-* [pfr](https://github.com/boostorg/pfr) ([BSL-1.0 License](https://github.com/boostorg/pfr/blob/develop/LICENSE_1_0.txt))
-* [magic_enum](https://github.com/Neargye/magic_enum) ([MIT License](https://github.com/Neargye/magic_enum/blob/master/LICENSE))
-* [stacktrace](https://github.com/boostorg/stacktrace) ([BSL-1.0 License](https://www.boost.org/LICENSE_1_0.txt))
-* [Inter](/Source/Resource/Font/Inter/LICENSE.txt) (SIL Open Font License 1.1)
-* [Noto Sans TC](/Source/Resource/Font/NotoSansTC/LICENSE.txt) (SIL Open Font License 1.1)
+* [Open an issue](https://github.com/SoulofSorrow/AirPodsDesktop/issues/new/choose) to report bugs or
+  suggest features.
+* [Submit a PR](https://github.com/SoulofSorrow/AirPodsDesktop/compare), see
+  [CONTRIBUTING.md](/CONTRIBUTING.md).
+* [Translate](/CONTRIBUTING.md#translations) the app into another language.
 
-## 🍺 Credits
+Keep `README.md` and `README.de.md` aligned.
 
+## Third-party dependencies
+
+* [Tauri](https://github.com/tauri-apps/tauri) (MIT or Apache-2.0)
+* [Vue](https://github.com/vuejs/core) and [vue-i18n](https://github.com/intlify/vue-i18n) (MIT)
+* [windows-rs](https://github.com/microsoft/windows-rs) (MIT or Apache-2.0)
+* [serde](https://github.com/serde-rs/serde) and [serde_json](https://github.com/serde-rs/json) (MIT or Apache-2.0)
+* [ureq](https://github.com/algesten/ureq) (MIT or Apache-2.0)
+* [winreg](https://github.com/gentoo90/winreg-rs) (MIT)
+
+## Credits
+
+* [SpriteOvO/AirPodsDesktop](https://github.com/SpriteOvO/AirPodsDesktop), the original application,
+  its animations and translations
 * [OpenPods](https://github.com/adolfintel/OpenPods)
 * [Discontinued Privacy: Personal Data Leaks in Apple Bluetooth-Low-Energy Continuity Protocols](https://hal.inria.fr/hal-02394619/document)
 * [MagicPods](https://magicpods.app/)
+
+## License
+
+[GPL-3.0-or-later](/LICENSE)

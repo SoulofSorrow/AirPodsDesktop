@@ -1,33 +1,38 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+## Project Structure
 
-AirPodsDesktop is a Windows-focused C++20 and Qt 6 application built with CMake. Application startup and shared utilities live directly under `Source/`. Platform-independent behavior is grouped in `Source/Core/`, while Windows implementations use the `_win.cpp` suffix. Qt windows, widgets, and `.ui` forms belong in `Source/Gui/`. Images, audio, videos, translations, and Qt/Windows resource manifests are under `Source/Resource/`. Keep CMake helpers in `CMake/`, build documentation in `Docs/`, and screenshots or promotional assets in `Assets/`. Generated output belongs in `Build/` and must not be committed.
+AirPodsDesktop is a Windows tray app in Rust with Tauri 2 and a Vue 3 / TypeScript frontend.
 
-Respect the target dependency direction: `apd_support` → `apd_domain` → `apd_core`, with `apd_presentation` feeding `apd_gui`. Keep platform calls and widgets out of domain code.
+| Path | Content |
+| --- | --- |
+| `crates/apd-core/` | Platform independent logic: advertisement parsing, state merging, trackers, presentation, settings, update selection. Fully tested. |
+| `crates/apd-windows/` | Windows access through `windows-rs`: BLE watcher, paired devices, media sessions, registry of the Qt version, window helpers. Compiles to nothing elsewhere. |
+| `src-tauri/` | The app: device runtime thread, tray, popup and settings windows, commands, update check. |
+| `src/` | Frontend: `popup/`, `settings/`, shared `components/`, `locales/` (also read by the tray). |
+| `public/` | Converted animations (VP9 WebM with alpha) and stills (WebP). |
+| `tools/` | One-time converters for animations and translations from the Qt version. |
+| `docs/` | Documentation for contributors and agents; `docs/changes/` records every change set. |
 
-## Build, Test, and Development Commands
+Dependency direction: `apd-core` knows nothing about Windows or Tauri; `apd-windows` depends on
+`apd-core` only; `src-tauri` ties both to the UI. Keep logic that can be tested without Windows in
+`apd-core`.
 
-Use PowerShell with CMake 3.20+, Visual Studio 2022, Qt 6.8.3 (`msvc2022_64`), and a bootstrapped vcpkg checkout. The supported target is Windows 10 1809+ or Windows 11 on x64.
+## Commands
 
-```powershell
-cmake -S . -B Build -G "Visual Studio 17 2022" -A x64 `
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo `
-  -DCMAKE_TOOLCHAIN_FILE=C:\path\to\vcpkg\scripts\buildsystems\vcpkg.cmake `
-  -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\msvc2022_64
-cmake --build Build --config RelWithDebInfo
-```
+`make` lists all targets. The important ones: `make dev`, `make check` (what CI runs), `make build`.
+On Linux, `cargo test -p apd-core`, `cargo check --target x86_64-pc-windows-msvc` and `npm test` work
+without the Windows toolchain.
 
-Executables and deployed Qt files appear in `Build/Binary/`. Add `-DAPD_ENABLE_CONSOLE=ON` for console diagnostics or `-DAPD_GENERATE_INSTALLER=ON` when NSIS is installed. Run `clang-format -i Source\path\File.cpp` on touched C++ files.
+## Coding Style
 
-## Coding Style & Naming Conventions
+- Rust: `cargo fmt` (`rustfmt.toml`), clippy with warnings as errors. No `unwrap` outside tests;
+  errors are logged with context or returned. Comments explain why, not what.
+- TypeScript: strict mode, `vue-tsc` clean. Components use `<script setup lang="ts">`.
+- Python tools: ruff (`ruff.toml`) and type hints.
+- No emojis in code, logs or messages. Never commit secrets.
 
-Follow `.clang-format`: four-space indentation, no tabs, 100-column limit, and custom brace wrapping. Use `PascalCase` for classes and methods, `camelCase` for local variables, and a leading underscore for private data members (for example, `_stateMgr`). Match headers and implementations (`AirPods.h` / `AirPods.cpp`), and preserve the repository's include grouping and namespace style.
+## Commits and Pull Requests
 
-## Testing Guidelines
-
-First-party Qt Test coverage lives in `Tests/`. Configure with `-DAPD_BUILD_TESTS=ON`, build the selected configuration, then run `ctest --test-dir Build -C RelWithDebInfo --output-on-failure`. Every change must at least compile in x64 `RelWithDebInfo`; manually exercise affected Bluetooth, tray, media, settings, or translation flows. Name new test files after the unit or feature under test, such as `AirPodsStateManagerTest.cpp`.
-
-## Commit & Pull Request Guidelines
-
-Recent commits favor Conventional Commit prefixes such as `feat:`, `fix:`, and `refactor:`; use an imperative, scoped summary and keep unrelated changes separate. Pull requests should explain the motivation and behavior change, link relevant issues, list build/manual-test results, and include screenshots or recordings for UI changes. Call out new dependencies, configuration changes, and affected Windows or AirPods models.
+Conventional Commits in English. Each change set gets a file in `docs/changes/` and a line in
+`CHANGELOG.md`. Run `make check` before pushing.

@@ -2,24 +2,29 @@
 # Reads and writes the release version of AirPodsDesktop.
 #
 #   next [--bump major|minor|patch]  print the version the next release gets (vX.Y.Z)
-#   set vX.Y.Z                       write it into CMakeLists.txt, vcpkg.json and CHANGELOG.md
+#   set vX.Y.Z                       write it into Cargo.toml, package.json, tauri.conf.json and CHANGELOG.md
 #   check vX.Y.Z                     fail unless every file carries it
 #   notes vX.Y.Z                     print the CHANGELOG.md section of the version
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+readonly TAURI_CONF=src-tauri/tauri.conf.json
+
 fail() {
     echo "ERROR: $*" >&2
     exit 1
 }
 
-current_version() {
-    sed -nE 's/^[[:space:]]*VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -n 1
+# The version of [workspace.package], which every crate inherits.
+cargo_version() {
+    awk '/^\[workspace\.package\]/ { found = 1; next } /^\[/ { found = 0 }
+         found && /^version *=/ { gsub(/.*= *"|".*/, ""); print; exit }' Cargo.toml
 }
 
-manifest_version() {
-    sed -nE 's/.*"version-string":[[:space:]]*"([^"]+)".*/\1/p' vcpkg.json | head -n 1
+# The first top-level "version" of a JSON file; package.json and tauri.conf.json both have it near the top.
+json_version() {
+    sed -nE 's/^  "version":[[:space:]]*"([^"]+)".*/\1/p' "$1" | head -n 1
 }
 
 # Strips the leading "v" and rejects anything but X.Y.Z.
@@ -41,8 +46,8 @@ next() {
     [[ "$bump" =~ ^(major|minor|patch)$ ]] || fail "--bump must be major, minor or patch, got '$bump'"
 
     local current
-    current="$(current_version)"
-    [[ -n "$current" ]] || fail "no version found in CMakeLists.txt"
+    current="$(cargo_version)"
+    [[ -n "$current" ]] || fail "no version found in Cargo.toml"
 
     local last
     last="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)"
@@ -68,8 +73,18 @@ set_version() {
     local version
     version="$(plain_version "${1:-}")"
 
-    sed -i -E "s/^([[:space:]]*VERSION )[0-9]+\.[0-9]+\.[0-9]+/\1$version/" CMakeLists.txt
-    sed -i -E "s/(\"version-string\":[[:space:]]*\")[^\"]+\"/\1$version\"/" vcpkg.json
+    awk -v version="$version" '/^\[workspace\.package\]/ { found = 1 } /^\[/ && !/^\[workspace\.package\]/ { found = 0 }
+        found && /^version *=/ { $0 = "version = \"" version "\"" } { print }' Cargo.toml >Cargo.toml.tmp
+    mv Cargo.toml.tmp Cargo.toml
+    for file in package.json "$TAURI_CONF"; do
+        sed -i -E "0,/^  \"version\":/s/^(  \"version\":[[:space:]]*\")[^\"]+\"/\1$version\"/" "$file"
+    done
+    # Keep the lock files in step, so the release commit leaves a clean tree behind.
+    sed -i -E "0,/^  \"version\":/s/^(  \"version\":[[:space:]]*\")[^\"]+\"/\1$version\"/" package-lock.json
+    sed -i -E "0,/^      \"version\":/s/^(      \"version\":[[:space:]]*\")[^\"]+\"/\1$version\"/" package-lock.json
+    if command -v cargo >/dev/null; then
+        cargo update --workspace --offline --quiet || fail "cargo could not update Cargo.lock"
+    fi
 
     if has_section "$version"; then
         return
@@ -81,8 +96,10 @@ set_version() {
 check() {
     local version
     version="$(plain_version "${1:-}")"
-    [[ "$(current_version)" == "$version" ]] || fail "CMakeLists.txt has $(current_version), expected $version"
-    [[ "$(manifest_version)" == "$version" ]] || fail "vcpkg.json has $(manifest_version), expected $version"
+    [[ "$(cargo_version)" == "$version" ]] || fail "Cargo.toml has $(cargo_version), expected $version"
+    for file in package.json "$TAURI_CONF"; do
+        [[ "$(json_version "$file")" == "$version" ]] || fail "$file has $(json_version "$file"), expected $version"
+    done
     has_section "$version" || fail "CHANGELOG.md has no section for $version"
 }
 

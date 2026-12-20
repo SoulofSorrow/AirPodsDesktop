@@ -9,12 +9,31 @@ repos:
       - id: check-yaml
       - id: detect-private-key
       - id: end-of-file-fixer
-        files: ^(Source|Tests|Docs)/.*\.(cpp|h|md)$
+        exclude: ^public/
       - id: trailing-whitespace
-        files: ^(Source|Tests)/.*\.(cpp|h)$
-  - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v18.1.8
+        exclude: ^public/|\.md$
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.10
     hooks:
-      - id: clang-format
-        files: ^(Source|Tests)/.*\.(cpp|h)$
-        exclude: ^Source/Resource/Resource\.h$
+      - id: ruff-check
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: rustfmt
+        name: rustfmt
+        entry: cargo fmt --all --
+        language: system
+        types: [rust]
+        pass_filenames: false
+      - id: clippy
+        name: clippy
+        entry: cargo clippy --workspace --all-targets -- -D warnings
+        language: system
+        types: [rust]
+        pass_filenames: false
+      - id: vue-tsc
+        name: vue-tsc
+        entry: npm run typecheck
+        language: system
+        files: \.(ts|vue)$
+        pass_filenames: false

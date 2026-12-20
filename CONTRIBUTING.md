@@ -1,39 +1,35 @@
 # Contributing Guidelines
 
-Before you start contributing, make sure you already understand how Git works. You can learn it from [the GitHub documentation](https://docs.github.com/en/get-started/quickstart/hello-world).
+Before you start contributing, make sure you understand how Git works. You can learn it from
+[the GitHub documentation](https://docs.github.com/en/get-started/quickstart/hello-world).
 
-## 🌍 Translation Guide
+## Development
 
-1. First you need to determine the **locale** of the target language you are going to translate into.
+Read [docs/README.md](/docs/README.md) first; [docs/architecture.md](/docs/architecture.md) explains
+how the parts fit together.
 
-   A **locale** for a language looks like this: `en`, `zh`, `ja`, etc. If a language is somewhat different in some regions and you need to translate it differently, then its **locale** looks like this: `en_US`, `zh_CN`, `zh_TW`, etc.
+1. Install [Rust](https://rustup.rs), [Node.js 22](https://nodejs.org), the Visual Studio 2022 C++
+   build tools, GNU make and Git for Windows.
+2. Install the hooks once: `pip install pre-commit && pre-commit install`.
+3. Run `make dev` to start the app with hot reload.
+4. Run `make check` before you push. It runs the same checks as the CI: `cargo fmt`, `cargo clippy`
+   with warnings as errors, `vue-tsc`, the Rust tests and the frontend tests.
+5. Document every change in `docs/changes/` (see the template in
+   [docs/README.md](/docs/README.md)) and add a line under `## [Unreleased]` in `CHANGELOG.md`.
 
-   You can check all supported locales by launching *AirPodsDesktop* from the terminal with argument `--print-all-locales`, or `--print-all-locales=Complete` to check all full locale names (with regions).
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), e.g.
+`fix(tray): keep the menu language after an update check`.
 
-   Examples:
+## Translations
 
-   ```bash
-   cd path/to/AirPodsDesktop
-   ./AirPodsDesktop --print-all-locales
-   ./AirPodsDesktop --print-all-locales=Complete
-   ```
+The app is translated with plain JSON files in `src/locales/`, one per locale such as `de_DE.json`.
+The frontend and the tray read the same files; `en.json` is the reference and the fallback.
 
-2. You will need the [*Qt Linguist*](https://doc.qt.io/qt-6/linguist-translators.html) tool to complete the translation work. If you don't have it, download and install [Qt 6.8.3](https://www.qt.io/download-qt-installer).
-
-3. This step is to get the `.ts` translation file for a new target locale. If you just want to improve an existing translation, you can skip this step.
-
-   You can [open an issue](https://github.com/SpriteOvO/AirPodsDesktop/issues/new/choose) to request a `.ts` translation file directly. Or continue with this step to get the `.ts` translation file yourself (requires you to build *AirPodsDesktop* yourself).
-
-   1. Follow the [Build Instructions](/Docs/Build.md) to complete the first build.
-
-   2. Adds the target **locale** to the variable `APD_TRANSLATION_LOCALES` in [CMakeLists.txt](/CMakeLists.txt).
-
-   3. Rebuild *AirPodsDesktop* once and you will see the `.ts` translation file for your target **locale** in directory `/Source/Resource/Translation`.
-
-4. Open the `.ts` translation file with *Qt Linguist* tool and complete the translation.
-
-   If you don't know how to use the tool, please read [Qt Linguist Manual: Translators](https://doc.qt.io/qt-5/linguist-translators.html).
-
-5. If you search for comments containing "credit" in *Qt Linguist*, you will see a text for crediting translators. If you wish, you can add your name to its translation as required by the developer comment.
-
-6. After completing the translation work, [submit a PR](https://github.com/SpriteOvO/AirPodsDesktop/compare) for merging.
+1. Copy `src/locales/en.json` to `src/locales/<locale>.json`, e.g. `pt_BR.json`, or open an existing
+   file to improve it.
+2. Translate the values and keep the keys. `{0}` is replaced by a value at run time and must stay.
+   An empty value falls back to English.
+3. Put your name into `settings.translatorNames` if you like.
+4. A new locale also needs a line in the `LOCALES` list in `src-tauri/src/i18n.rs`, so the tray knows
+   it. The frontend finds new files by itself.
+5. Run `make check` and [submit a PR](https://github.com/SoulofSorrow/AirPodsDesktop/compare).

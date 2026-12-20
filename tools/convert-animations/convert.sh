@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Converts the chroma-matte AVI renders and still pictures of the Qt version into the web assets
-# under public/. See README.md.
+# under public/. See docs/assets.md.
 #
 #   tools/convert-animations/convert.sh SOURCE_RESOURCE_DIR PUBLIC_DIR
 set -euo pipefail

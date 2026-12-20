@@ -4,3 +4,14 @@
 # Run by Git Bash and GNU make, which do not accept CRLF.
 *.sh text eol=lf
 Makefile text eol=lf
+
+# Generated
+Cargo.lock linguist-generated
+package-lock.json linguist-generated
+
+# Media
+*.webm binary
+*.webp binary
+*.ico binary
+*.png binary
+*.gif binary

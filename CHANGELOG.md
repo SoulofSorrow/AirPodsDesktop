@@ -3,9 +3,30 @@
 Changes up to v0.7.0 are described in the
 [GitHub releases](https://github.com/SpriteOvO/AirPodsDesktop/releases).
 
+## [Unreleased]
+
+Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20-rust-tauri-rewrite.md)
+
+### Changed
+
+- Rewritten in Rust with Tauri and a Vue frontend. The app no longer ships Qt and FFmpeg; the
+  animations are most of its size.
+- Animations are VP9 videos with transparency, 33 MB instead of 172 MB.
+- Settings are stored in `%APPDATA%\com.soulofsorrow.airpodsdesktop\settings.json`. The binding
+  and the settings of version 0.7 are taken over at the first start.
+- The installer installs for the current user and needs no administrator rights. It does not
+  replace version 0.7: start 0.8 once, then uninstall 0.7.
+
+### Removed
+
+- Quick Connect, the taskbar battery and the low audio latency mode are not part of this release
+  yet.
+- Automatic installation of updates: the app shows new versions and opens their release page.
+- The Simplified and Traditional Chinese READMEs; the app translations stay.
+
 ## [0.7.1] - 2026-12-20
 
-Details: [Docs/changes/2026-12-20-review-fixes.md](Docs/changes/2026-12-20-review-fixes.md)
+Details: [docs/changes/2026-12-20-review-fixes.md](docs/changes/2026-12-20-review-fixes.md)
 
 ### Fixed
 
