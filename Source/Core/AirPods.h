@@ -265,7 +265,7 @@ private:
     Bluetooth::AdvertisementWatcher _adWatcher;
 
     void StartBoundDeviceLookup(uint64_t address);
-    void CompleteBoundDeviceLookup(uint64_t address, std::optional<Bluetooth::Device> device);
+    void CompleteBoundDeviceLookup(uint64_t address, Bluetooth::DeviceLookupResult result);
     void OnBoundDeviceConnectionStateChanged(Bluetooth::DeviceState state);
     void OnStateChanged(Details::StateManager::UpdateEvent updateEvent);
     void OnLidOpened(bool opened);
@@ -279,6 +279,7 @@ Q_SIGNALS:
     void Disconnected();
     void LidToggled(bool opened);
     void ScannerAvailabilityChanged(bool available);
+    void BoundDeviceUnavailable();
     void DeviceConnectionChanged(bool connected);
 };
 

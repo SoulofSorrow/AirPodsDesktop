@@ -171,21 +171,21 @@ void Manager::StartBoundDeviceLookup(uint64_t address)
 {
     _deviceLookupThread = std::jthread{[this, address](std::stop_token stopToken) {
         OS::Windows::Winrt::Initialize();
-        auto device = Bluetooth::DeviceManager::FindDevice(address);
+        auto result = Bluetooth::DeviceManager::LookUpPairedDevice(address);
         if (stopToken.stop_requested()) {
             return;
         }
 
         QMetaObject::invokeMethod(
             this,
-            [this, address, device = std::move(device)]() mutable {
-                CompleteBoundDeviceLookup(address, std::move(device));
+            [this, address, result = std::move(result)]() mutable {
+                CompleteBoundDeviceLookup(address, std::move(result));
             },
             Qt::QueuedConnection);
     }};
 }
 
-void Manager::CompleteBoundDeviceLookup(uint64_t address, std::optional<Bluetooth::Device> device)
+void Manager::CompleteBoundDeviceLookup(uint64_t address, Bluetooth::DeviceLookupResult result)
 {
     std::lock_guard<std::mutex> lock{_mutex};
 
@@ -194,13 +194,18 @@ void Manager::CompleteBoundDeviceLookup(uint64_t address, std::optional<Bluetoot
         return;
     }
 
-    if (!device.has_value()) {
+    if (!result.device.has_value()) {
+        if (result.unpaired) {
+            LOG(Warn, "The bound device is no longer paired.");
+            emit BoundDeviceUnavailable();
+            return;
+        }
         LOG(Warn, "The bound device is not available right now. Look for it again later.");
         _deviceLookupRetryTimer.start();
         return;
     }
 
-    _boundDevice = std::move(device);
+    _boundDevice = std::move(result.device);
     _boundModel = AppleCP::AirPods::GetModel(_boundDevice->GetProductId());
 
     _deviceName = QString::fromStdString([&] {

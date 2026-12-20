@@ -103,10 +103,18 @@ private:
     void OnNameChanged(const WinrtBluetooth::BluetoothDevice &sender);
 };
 
+struct DeviceLookupResult {
+    std::optional<Device> device;
+    // Set only when the device is surely not paired any more: the radio is on and every paired
+    // device was enumerated. Otherwise the device may just be unavailable for a moment.
+    bool unpaired{false};
+};
+
 namespace DeviceManager {
 
 std::vector<Device> GetDevicesByState(DeviceState state);
 std::optional<Device> FindDevice(uint64_t address);
+DeviceLookupResult LookUpPairedDevice(uint64_t address);
 
 } // namespace DeviceManager
 
