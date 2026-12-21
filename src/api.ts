@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppInfo, AudioDevice, Notice, PairedDevice, PopupShow, Presentation, Settings, UpdateInfo } from "./types";
+import type { AppInfo, AudioDevice, BatteryHistory, Notice, PairedDevice, PopupShow, Presentation, Settings, UpdateInfo } from "./types";
 
 export const api = {
   presentation: (): Promise<Presentation> => invoke("get_presentation"),
@@ -11,6 +11,7 @@ export const api = {
   restoreDefaults: (): Promise<Settings> => invoke("restore_defaults"),
   pairedDevices: (): Promise<PairedDevice[]> => invoke("list_paired_devices"),
   audioDevices: (): Promise<AudioDevice[]> => invoke("list_audio_devices"),
+  batteryHistory: (): Promise<BatteryHistory> => invoke("get_battery_history"),
   bind: (address: number, name = ""): Promise<Settings> => invoke("bind_device", { address, name }),
   forget: (address: number): Promise<Settings> => invoke("forget_device", { address }),
   unbind: (): Promise<Settings> => invoke("unbind_device"),

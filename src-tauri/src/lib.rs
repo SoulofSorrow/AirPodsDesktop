@@ -9,6 +9,7 @@ mod popup;
 mod quick_connect;
 mod runtime;
 mod settings_window;
+mod shortcuts;
 mod state;
 mod taskbar;
 mod tray;
@@ -95,6 +96,9 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     app.state::<AppState>().taskbar.configure(app, settings.taskbar_battery);
     runtime::start(app.clone(), settings.clone(), runtime, receiver);
     quick_connect::start(app.clone(), settings.clone(), quick_connect, quick_connect_receiver);
+    if let Err(error) = shortcuts::register(app, &[&settings.shortcut_popup, &settings.shortcut_connect]) {
+        log::warn!("Registering the shortcuts failed: {error}");
+    }
     update::schedule(app.clone());
 
     if first_start && settings.device_address == 0 {
@@ -120,6 +124,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(shortcuts::plugin())
         .invoke_handler(tauri::generate_handler![
             commands::get_presentation,
             commands::hide_popup,
@@ -129,6 +134,7 @@ pub fn run() {
             commands::restore_defaults,
             commands::list_paired_devices,
             commands::list_audio_devices,
+            commands::get_battery_history,
             commands::bind_device,
             commands::forget_device,
             commands::unbind_device,

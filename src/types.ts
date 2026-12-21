@@ -74,6 +74,26 @@ export interface Settings {
   lowBatteryWarning: boolean;
   /** Most recent first, the bound AirPods included. */
   knownDevices: KnownDevice[];
+  /** E.g. "Ctrl+Alt+A"; empty means none. */
+  shortcutPopup: string;
+  shortcutConnect: string;
+  autoSwitchOutput: boolean;
+  muteMicWhenRemoved: boolean;
+}
+
+/** One minute of battery levels. */
+export interface BatterySample {
+  /** Seconds since 1970. */
+  time: number;
+  left: number | null;
+  right: number | null;
+  case: number | null;
+  charging: boolean;
+}
+
+export interface BatteryHistory {
+  samples: BatterySample[];
+  minutesLeft: number | null;
 }
 
 /** A paired Bluetooth device with an audio endpoint. */

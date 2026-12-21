@@ -16,6 +16,8 @@ use crate::state::AppState;
 pub enum Message {
     /// Tray click with quick connect on.
     Click,
+    /// The quick connect shortcut; works without the tray option.
+    Shortcut,
     Playback(bool),
     Endpoint {
         id: String,
@@ -217,6 +219,7 @@ mod platform {
                 Ok(Message::Quit) | Err(RecvTimeoutError::Disconnected) => break,
                 Err(RecvTimeoutError::Timeout) => controller.tick(Instant::now()),
                 Ok(Message::Click) => controller.request(now),
+                Ok(Message::Shortcut) => controller.request_by_shortcut(now),
                 Ok(Message::Playback(playing)) => controller.on_playback(playing, now),
                 Ok(Message::Endpoint { id, connected }) => controller.on_endpoint_state(&id, connected, now),
                 Ok(Message::Finished(result)) => controller.on_request_finished(result, now),
@@ -280,6 +283,7 @@ mod platform {
             let actions = match wait_for(&controller, receiver) {
                 Ok(Message::Quit) | Err(RecvTimeoutError::Disconnected) => break,
                 Ok(Message::Click) => controller.request(Instant::now()),
+                Ok(Message::Shortcut) => controller.request_by_shortcut(Instant::now()),
                 Ok(Message::Settings(settings)) => {
                     configure(&mut controller, &settings);
                     Vec::new()
