@@ -7,7 +7,8 @@ Changes up to v0.7.0 are described in the
 
 Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20-rust-tauri-rewrite.md),
 [docs/changes/2026-12-21-remaining-features.md](docs/changes/2026-12-21-remaining-features.md),
-[docs/changes/2026-12-21-proposed-features.md](docs/changes/2026-12-21-proposed-features.md)
+[docs/changes/2026-12-21-proposed-features.md](docs/changes/2026-12-21-proposed-features.md),
+[docs/changes/2026-12-21-ear-detection-logging.md](docs/changes/2026-12-21-ear-detection-logging.md)
 
 ### Added
 
@@ -19,6 +20,11 @@ Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20
 - A Windows notification once when an AirPod or the case drops to 20% or less.
 - Switching between up to eight known AirPods in the settings and the tray menu.
 - The supported devices in the README.
+
+### Fixed
+
+- The log no longer says playback was paused too long ago when nothing was paused; ear detection
+  and media pausing log what they see.
 
 ### Changed
 

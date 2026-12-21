@@ -146,6 +146,12 @@ impl ResumeWindow {
         self.paused_at = Some(now);
     }
 
+    /// Whether ear detection paused playback that has not been resumed or dropped yet.
+    #[must_use]
+    pub fn is_pending(&self) -> bool {
+        self.paused_at.is_some()
+    }
+
     /// Whether to resume now; `None` means no limit. Ends the pause either way.
     pub fn resume(&mut self, limit: Option<Duration>, now: Instant) -> bool {
         match (self.paused_at.take(), limit) {

@@ -109,8 +109,11 @@ fn resume_window_respects_the_limit() {
     let start = Instant::now();
     let mut window = ResumeWindow::default();
     assert!(!window.resume(None, start), "nothing was paused");
+    assert!(!window.is_pending());
     window.paused(start);
+    assert!(window.is_pending());
     assert!(window.resume(None, start + secs(36_000)));
+    assert!(!window.is_pending(), "resuming ends the pause");
     assert!(!window.resume(None, start), "the pause ended");
     window.paused(start);
     assert!(window.resume(Some(secs(300)), start + secs(300)));

@@ -128,6 +128,13 @@ impl DeviceTracker {
         // Compared against the tracker rather than the old state: the state is dropped when the
         // device is lost, and the next update would otherwise start without a baseline.
         if let Some(wearing) = self.ear_detection.update(&update.new_state) {
+            let pods = &update.new_state.pods;
+            log::info!(
+                "Ear detection: {} (left in ear: {}, right in ear: {}).",
+                if wearing { "AirPods on" } else { "AirPods off" },
+                pods.left.is_in_ear,
+                pods.right.is_in_ear
+            );
             events.push(TrackerEvent::Wearing(wearing));
         }
         events
