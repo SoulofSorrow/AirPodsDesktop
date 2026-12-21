@@ -5,9 +5,11 @@
 #![cfg(windows)]
 
 pub mod advertisement;
+pub mod audio;
 pub mod devices;
 pub mod legacy;
 pub mod media;
+pub mod taskbar;
 pub mod window;
 
 use windows::Win32::System::Com::CoIncrementMTAUsage;
