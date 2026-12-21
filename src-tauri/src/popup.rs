@@ -1,5 +1,6 @@
 //! The battery popup: a borderless window in the corner of the screen with the cursor.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -15,6 +16,16 @@ const HIDE_FALLBACK: Duration = Duration::from_millis(700);
 /// Focus changes right after a tray click belong to the click itself (the taskbar takes the
 /// focus back for a moment), not to the user leaving the popup.
 const FOCUS_GRACE: Duration = Duration::from_millis(400);
+
+/// Counts shows, so an outside-click watcher of an older show stops.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+/// How often the outside-click watcher looks at the mouse.
+const WATCH_INTERVAL: Duration = Duration::from_millis(40);
+
+/// When a hide was last requested. A tray click that closes the popup first closes it with the
+/// button press (focus loss or outside click); the release that follows must not open it again.
+static HIDE_REQUESTED_AT: Mutex<Option<Instant>> = Mutex::new(None);
+const REOPEN_GUARD: Duration = Duration::from_millis(600);
 
 /// When the popup was last shown, for [`FOCUS_GRACE`] and the hide fallback.
 static SHOWN_AT: Mutex<Option<Instant>> = Mutex::new(None);
@@ -69,6 +80,10 @@ pub fn show(app: &AppHandle, activate: bool) {
         return;
     }
     log::info!("Popup shown (activate: {activate}).");
+    let generation = GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
+    if activate {
+        watch_outside_clicks(app, generation);
+    }
     if let Err(error) = window.emit_to(LABEL, "popup-show", PopupShow { activate }) {
         log::warn!("Announcing the popup failed: {error}");
     }
@@ -88,9 +103,49 @@ fn show_without_activation(window: &WebviewWindow) -> tauri::Result<()> {
     window.show()
 }
 
+/// Closes a popup opened from the tray when the user clicks anywhere outside it. Windows does not
+/// always give the popup the focus after a tray click, and without the focus there is no focus
+/// loss to react to, so the mouse is watched instead.
+#[cfg(windows)]
+fn watch_outside_clicks(app: &AppHandle, generation: u64) {
+    use apd_windows::window::{mouse_button_down, pointer_outside};
+
+    let Some(window) = window(app) else { return };
+    let hwnd = match window.hwnd() {
+        Ok(hwnd) => hwnd.0 as isize,
+        Err(error) => {
+            log::warn!("Watching for clicks outside the popup failed: {error}");
+            return;
+        }
+    };
+    let app = app.clone();
+    let spawned = std::thread::Builder::new().name("popup-outside".into()).spawn(move || {
+        // Wait until the tray click that opened the popup is released.
+        let mut armed = false;
+        while GENERATION.load(Ordering::Acquire) == generation && window.is_visible().unwrap_or(false) {
+            let down = mouse_button_down();
+            if !down {
+                armed = true;
+            } else if armed && pointer_outside(hwnd as *mut std::ffi::c_void) {
+                log::info!("Click outside the popup; hiding it.");
+                request_hide(&app);
+                return;
+            }
+            std::thread::sleep(WATCH_INTERVAL);
+        }
+    });
+    if let Err(error) = spawned {
+        log::warn!("Starting the popup click watcher failed: {error}");
+    }
+}
+
+#[cfg(not(windows))]
+fn watch_outside_clicks(_app: &AppHandle, _generation: u64) {}
+
 /// Asks the popup to slide out; it hides its window when the animation ends. Hides the window
 /// itself if the page does not, e.g. because it already counted itself as hidden.
 pub fn request_hide(app: &AppHandle) {
+    *HIDE_REQUESTED_AT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Instant::now());
     if let Err(error) = app.emit_to(LABEL, "popup-hide", ()) {
         log::warn!("Hiding the popup failed: {error}");
     }
@@ -122,8 +177,13 @@ pub fn hide(app: &AppHandle) -> tauri::Result<()> {
 
 /// Tray click: show the popup, or slide it out when it is open.
 pub fn toggle(app: &AppHandle) {
+    let just_hidden = HIDE_REQUESTED_AT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .is_some_and(|at| at.elapsed() < REOPEN_GUARD);
     match window(app).map(|window| window.is_visible()) {
         Some(Ok(true)) => request_hide(app),
+        Some(Ok(false)) if just_hidden => log::debug!("Tray click right after hiding the popup; keeping it closed."),
         Some(Ok(false)) => show(app, true),
         Some(Err(error)) => log::warn!("Reading the popup visibility failed: {error}"),
         None => {}
