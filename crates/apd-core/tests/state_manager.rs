@@ -123,7 +123,37 @@ fn accepts_unknown_rssi_from_tracked_address() {
     assert!(!unknown.new_state.pods.left.is_in_ear && unknown.new_state.pods.right.is_in_ear);
     assert!(h.feed(&trace_adv(0xBBBB, -127, 0x2b, 0x88, 0x8f)).is_none());
     let other = h.feed(&trace_adv(0xCCCC, -70, 0x0b, 0x88, 0x8f)).expect("other side");
-    assert!(other.new_state.pods.left.is_in_ear);
+    assert!(other.new_state.pods.right.is_in_ear);
+    assert!(!other.new_state.pods.left.is_in_ear, "the left pod's own report still says it is out");
+}
+
+#[test]
+fn a_pod_in_the_hand_does_not_overrule_the_worn_one() {
+    // Only the left pod is worn. It reports itself in the ear (0x23); the right pod reports both
+    // out (0x01). Each pod's own bit counts, so the reports alternating does not flip the state.
+    let mut h = Harness::new();
+    let mut tracker = EarDetectionTracker::default();
+    tracker.set_mode(apd_core::trackers::EarDetectionMode::AnyPod);
+    let mut changes = Vec::new();
+    for _ in 0..5 {
+        for (address, status) in [(0xAAAA, 0x23), (0xBBBB, 0x01)] {
+            if let Some(update) = h.feed(&trace_adv(address, -60, status, 0x88, 0x8f)) {
+                assert!(update.new_state.pods.left.is_in_ear && !update.new_state.pods.right.is_in_ear);
+                changes.extend(tracker.update(&update.new_state));
+            }
+            h.idle(Duration::from_millis(300));
+        }
+    }
+    assert!(changes.is_empty(), "{changes:?}");
+}
+
+#[test]
+fn a_pod_that_went_silent_yields_to_the_newer_report() {
+    let mut h = Harness::new();
+    assert!(h.feed(&trace_adv(0xAAAA, -60, 0x23, 0x88, 0x8f)).is_some());
+    h.idle(Duration::from_secs(4));
+    let update = h.feed(&trace_adv(0xBBBB, -60, 0x01, 0x88, 0x8f)).expect("right pod");
+    assert!(!update.new_state.pods.left.is_in_ear, "the left report is too old to count");
 }
 
 #[test]

@@ -7,11 +7,14 @@
 //! the resulting events.
 
 pub mod advertisement;
+pub mod battery_alert;
+pub mod battery_history;
 pub mod model;
 pub mod presentation;
 pub mod protocol;
 pub mod quick_connect;
 pub mod settings;
+pub mod shortcut;
 pub mod state_manager;
 pub mod taskbar;
 pub mod tracker;

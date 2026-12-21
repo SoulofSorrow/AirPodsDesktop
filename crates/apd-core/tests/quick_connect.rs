@@ -232,3 +232,13 @@ fn debouncer_bridges_short_silence_and_ignores_unreadable_samples() {
     assert_eq!(debouncer.sample(Some(false), at(2400)), Some(false));
     assert_eq!(debouncer.sample(Some(true), at(2500)), Some(true));
 }
+
+#[test]
+fn shortcut_connects_without_the_tray_option() {
+    let now = Instant::now();
+    let mut controller = controller();
+    controller.set_device_id("{A}");
+    assert_eq!(controller.request(now), vec![notify(Outcome::Disabled, "")]);
+    assert_eq!(controller.request_by_shortcut(now), vec![start()]);
+    assert!(!controller.is_enabled(), "the tray option stays off");
+}

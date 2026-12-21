@@ -67,3 +67,60 @@ fn reads_files_without_the_newer_fields() {
     assert!(!settings.quick_connect);
     assert_eq!(settings.taskbar_battery, TaskbarBattery::Disable);
 }
+
+#[test]
+fn binding_keeps_a_short_list_of_known_airpods() {
+    let mut settings = Settings::default();
+    settings.bind(1, "Office");
+    settings.bind(2, "Sport");
+    settings.bind(1, "");
+    assert_eq!(settings.device_address, 1);
+    let names: Vec<&str> = settings.known_devices.iter().map(|device| device.name.as_str()).collect();
+    assert_eq!(names, ["Office", "Sport"], "rebinding keeps the name and moves it first");
+    for address in 10..30 {
+        settings.bind(address, "x");
+    }
+    assert_eq!(settings.known_devices.len(), apd_core::settings::MAX_KNOWN_DEVICES);
+    settings.forget(29);
+    assert_eq!(settings.device_address, 29, "forgetting does not unbind");
+    assert!(settings.known_devices.iter().all(|device| device.address != 29));
+}
+
+#[test]
+fn sanitizing_drops_broken_known_devices_and_limits_resume() {
+    let settings: Settings = serde_json::from_str(
+        r#"{"knownDevices":[{"address":0,"name":"a"},{"address":5,"name":"b"},{"address":5,"name":"c"}],
+            "resumeLimitMinutes": 15, "earDetectionMode": "anyPod"}"#,
+    )
+    .unwrap();
+    let settings = settings.sanitized();
+    assert_eq!(settings.known_devices.len(), 1);
+    assert_eq!(settings.resume_limit(), Some(std::time::Duration::from_secs(900)));
+    assert_eq!(settings.ear_detection_mode, apd_core::settings::EarDetectionMode::AnyPod);
+    assert!(settings.low_battery_warning);
+    assert_eq!(Settings::default().resume_limit(), None);
+}
+
+#[test]
+fn remembers_names_without_reordering() {
+    let mut settings = Settings::default();
+    settings.bind(1, "");
+    settings.bind(2, "Sport");
+    assert!(settings.remember(1, "Office"));
+    assert!(!settings.remember(1, "Renamed"), "known names stay");
+    assert!(!settings.remember(0, "x"));
+    assert!(settings.remember(3, "New"));
+    let names: Vec<&str> = settings.known_devices.iter().map(|device| device.name.as_str()).collect();
+    assert_eq!(names, ["New", "Sport", "Office"]);
+}
+
+#[test]
+fn sanitizing_normalizes_shortcuts() {
+    let settings: Settings =
+        serde_json::from_str(r#"{"shortcutPopup":"alt+ctrl+a","shortcutConnect":"Ctrl+Alt+A"}"#).unwrap();
+    let settings = settings.sanitized();
+    assert_eq!(settings.shortcut_popup, "Ctrl+Alt+A");
+    assert_eq!(settings.shortcut_connect, "", "a duplicate is dropped");
+    let broken: Settings = serde_json::from_str(r#"{"shortcutPopup":"A"}"#).unwrap();
+    assert_eq!(broken.sanitized().shortcut_popup, "");
+}

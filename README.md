@@ -30,12 +30,21 @@ with [Tauri](https://tauri.app) and a Vue frontend.
 
 * Battery of both pods and the case in a popup and in the tray.
 * The popup appears when the case is opened, without taking the focus from the app in use.
-* Automatic ear detection: media pauses when a pod comes out and resumes when both are back in.
+* Automatic ear detection: media pauses when a pod comes out and resumes when both are back in, or
+  with a single AirPod when you prefer. Playback paused long ago can stay paused.
+* A Windows notification when an AirPod or the case runs low.
+* Switch between several AirPods from the tray menu.
+* Keyboard shortcuts, switching audio to the AirPods when they connect, muting their microphone
+  while they are off, and a battery chart with the estimated time left.
 * Quick Connect: a tray click, or audio starting to play, reconnects your Bluetooth headphones.
 * Battery in the taskbar, as text or as bars.
 * Low audio latency: keeps the AirPods' output awake so short sounds are not cut off.
 * Light, dark or system theme; 18 languages.
 * Starts with Windows if you like, and tells you about new versions.
+
+## Supported devices
+
+AirPods 1, AirPods 2, AirPods 3, AirPods 4, AirPods 4 (ANC), AirPods 5, AirPods Pro, AirPods Pro 2, AirPods Pro 2 (USB-C), AirPods Pro 3, AirPods Max, AirPods Max (USB-C), Powerbeats 3, BeatsX, Beats Solo3, Beats Fit Pro.
 
 ## System requirements
 

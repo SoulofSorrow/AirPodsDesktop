@@ -18,6 +18,10 @@ Contributor conventions are in `AGENTS.md` at the repository root.
 | `changes/2026-12-20-release-makefile.md` | Release Makefile in the shared project layout (Qt version) |
 | `changes/2026-12-20-rust-tauri-rewrite.md` | Rewrite in Rust with Tauri and Vue |
 | `changes/2026-12-21-remaining-features.md` | Quick Connect, low audio latency and taskbar battery |
+| `changes/2026-12-21-proposed-features.md` | One-AirPod ear detection, resume limit, low battery warning, switching AirPods |
+| `changes/2026-12-21-more-features.md` | Shortcuts, default output switching, microphone muting, battery history |
+| `changes/2026-12-21-ear-detection-logging.md` | Correct resume message, logging for ear detection and media pausing |
+| `changes/2026-12-21-ear-detection-settle.md` | Ear detection uses each pod's own in-ear bit and ignores short flips |
 | `changes/2026-12-21-test-merge-guide.md` | Manual test plan and merge order |
 | `changes/2026-12-21-settings-window-deadlock.md` | Settings window stayed white on Windows |
 

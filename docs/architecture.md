@@ -85,6 +85,42 @@ taskbar's `ReBarWindow32`, drawn with GDI text and premultiplied pixels and hand
 `UpdateLayeredWindow`. Before Windows 11 it shrinks `MSTaskSwWClass` to make room and restores it
 when hidden or closed. Left click toggles the popup, right click opens the settings.
 
+## Ear detection, resume limit and battery warning
+
+`EarDetectionTracker` turns states into `TrackerEvent::Wearing`: with `earDetectionMode` `bothPods`
+both AirPods must be in the ears, with `anyPod` one is enough. Taking them off pauses all playing
+media sessions and starts a `ResumeWindow`; putting them on resumes only those sessions, and only
+within `resumeLimitMinutes` (0 = always). Otherwise `MediaController::forget` drops them.
+
+Every published presentation goes through `LowBatteryAlert`: a part at 20% or less that is not
+charging warns once (`notify::low_battery`, a Windows notification through
+`tauri-plugin-notification`) and re-arms when it charges or rises above 25%.
+
+## Shortcuts, default output, microphone, battery history
+
+- `shortcuts.rs` registers `shortcutPopup` and `shortcutConnect` with `tauri-plugin-global-shortcut`.
+  `save_settings` registers new shortcuts before saving; if another app owns one, the old set is
+  restored and the error is shown. `apd_core::shortcut::normalize` stores them as
+  `Ctrl+Alt+Shift+Super+Key`. The connect shortcut uses `QuickConnect::request_by_shortcut`, which
+  works without the tray option.
+- `OutputSwitch` (device thread): with `autoSwitchOutput`, once the AirPods are connected it looks
+  for the output named after them every 2 s (at most 15 times), remembers the default output and
+  makes the AirPods the default for all roles (`audio::set_default_output`, the policy config
+  interface the sound settings use). On disconnect it switches back, unless the user picked
+  another device meanwhile or the previous one is gone.
+- `muteMicWhenRemoved`: `TrackerEvent::Wearing(false)` mutes the input named after the AirPods
+  (`audio::set_microphone_mute`); wearing them again unmutes it, but only if the app muted it.
+- `BatteryHistory` in `AppState`: one sample a minute from the device thread's tick, 24 hours,
+  in memory only; `get_battery_history` returns it with `minutes_left` (linear over the last hour
+  of discharge of the emptier pod). Settings > Battery draws it.
+
+## Known AirPods
+
+`Settings::bind` puts the bound AirPods first in `knownDevices` (at most eight). The device thread
+fills in the name of AirPods bound by version 0.7 when it finds them (`Settings::remember`). With
+two or more known AirPods the tray menu has a "Switch AirPods" submenu; menu ids are
+`switch:<address>`. Forgetting removes an entry without unbinding.
+
 ## Settings
 
 File: `%APPDATA%\com.soulofsorrow.airpodsdesktop\settings.json`, written atomically (temporary file,

@@ -3,7 +3,7 @@
 use apd_core::presentation::{BatteryPresentation, Presentation, Status};
 use apd_core::settings::TrayIconBattery;
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 use tauri_plugin_opener::OpenerExt;
@@ -13,6 +13,8 @@ use crate::state::AppState;
 use crate::{battery_icon, popup, settings_window};
 
 const ID: &str = "main";
+/// Menu ids of the device switch entries, followed by the Bluetooth address.
+const SWITCH_PREFIX: &str = "switch:";
 const ICON: &[u8] = include_bytes!("../icons/32x32.png");
 
 fn base_icon() -> tauri::Result<Image<'static>> {
@@ -26,6 +28,24 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     if state.update().is_some() {
         menu.append(&MenuItem::with_id(app, "update", text(locale, "tray.newVersion"), true, None::<&str>)?)?;
         menu.append(&PredefinedMenuItem::separator(app)?)?;
+    }
+    let settings = state.settings();
+    if settings.known_devices.len() > 1 {
+        let switch = Submenu::new(app, text(locale, "tray.switchDevice"), true)?;
+        for device in &settings.known_devices {
+            let name = if device.name.is_empty() { format!("{:012X}", device.address) } else { device.name.clone() };
+            let current = device.address == settings.device_address;
+            let item = CheckMenuItem::with_id(
+                app,
+                format!("{SWITCH_PREFIX}{}", device.address),
+                name,
+                !current,
+                current,
+                None::<&str>,
+            )?;
+            switch.append(&item)?;
+        }
+        menu.append(&switch)?;
     }
     menu.append(&MenuItem::with_id(app, "settings", text(locale, "tray.settings"), true, None::<&str>)?)?;
     menu.append(&MenuItem::with_id(app, "about", text(locale, "tray.about"), true, None::<&str>)?)?;
@@ -46,7 +66,14 @@ fn on_menu(app: &AppHandle, id: &str) {
             }
         }
         "quit" => crate::quit(app),
-        _ => {}
+        _ => {
+            let Some(address) = id.strip_prefix(SWITCH_PREFIX).and_then(|address| address.parse::<u64>().ok()) else {
+                return;
+            };
+            if let Err(error) = crate::commands::bind(app, &app.state::<AppState>(), address, "") {
+                log::error!("Switching the AirPods failed: {error}");
+            }
+        }
     }
 }
 

@@ -51,11 +51,13 @@ mod platform {
     use std::sync::mpsc::{Receiver, RecvTimeoutError};
     use std::time::{Duration, Instant};
 
+    use apd_core::battery_alert::LowBatteryAlert;
     use apd_core::presentation::{Status, ViewModel};
     use apd_core::settings::Settings;
     use apd_core::tracker::{DeviceTracker, TrackerEvent};
+    use apd_core::trackers::ResumeWindow;
     use apd_windows::advertisement::AdvertisementWatcher;
-    use apd_windows::audio::SilentStream;
+    use apd_windows::audio::{self, SilentStream};
     use apd_windows::devices::{BoundDevice, Lookup};
     use apd_windows::media::MediaController;
     use tauri::{AppHandle, Manager};
@@ -71,6 +73,77 @@ mod platform {
     /// Wait before opening the silent stream again; the AirPods' output appears a moment after
     /// they connect.
     const STREAM_RETRY: Duration = Duration::from_secs(10);
+
+    /// Wait before looking for the AirPods' output again after they connected.
+    const OUTPUT_RETRY: Duration = Duration::from_secs(2);
+    /// Give up after this many looks per connection (half a minute).
+    const OUTPUT_ATTEMPTS: u32 = 15;
+
+    /// Makes the AirPods the default output while they are connected, then switches back.
+    #[derive(Default)]
+    struct OutputSwitch {
+        /// The default output before the switch.
+        previous: Option<String>,
+        /// The AirPods' output, once switched (or found already the default).
+        switched_to: Option<String>,
+        retry_at: Option<Instant>,
+        attempts: u32,
+    }
+
+    impl OutputSwitch {
+        fn update(&mut self, wanted: bool, device_name: &str, now: Instant) {
+            if !wanted {
+                self.switch_back();
+                return;
+            }
+            if self.switched_to.is_some()
+                || self.attempts >= OUTPUT_ATTEMPTS
+                || self.retry_at.is_some_and(|at| now < at)
+            {
+                return;
+            }
+            self.attempts += 1;
+            let airpods = match audio::output_named(device_name) {
+                Ok(id) => id,
+                Err(_) => {
+                    // The output appears a moment after the connection.
+                    self.retry_at = Some(now + OUTPUT_RETRY);
+                    return;
+                }
+            };
+            let current = audio::default_output().ok();
+            if current.as_deref() != Some(airpods.as_str()) {
+                if let Err(error) = audio::set_default_output(&airpods) {
+                    log::warn!("Making the AirPods the default output failed: {error}");
+                    self.retry_at = Some(now + OUTPUT_RETRY);
+                    return;
+                }
+                log::info!("The AirPods are the default output now.");
+            }
+            self.previous = current.filter(|current| *current != airpods);
+            self.switched_to = Some(airpods);
+        }
+
+        /// Switches back to the previous output, unless the user picked another one meanwhile.
+        fn switch_back(&mut self) {
+            self.retry_at = None;
+            self.attempts = 0;
+            let (Some(airpods), Some(previous)) = (self.switched_to.take(), self.previous.take()) else {
+                self.previous = None;
+                return;
+            };
+            let current = audio::default_output().ok();
+            let user_changed = current.as_deref().is_some_and(|current| current != airpods && current != previous)
+                && audio::output_active(&airpods);
+            if user_changed || !audio::output_active(&previous) {
+                return;
+            }
+            match audio::set_default_output(&previous) {
+                Ok(()) => log::info!("Switched the default output back."),
+                Err(error) => log::warn!("Switching the default output back failed: {error}"),
+            }
+        }
+    }
 
     /// Low audio latency: a silent stream to the bound device while it is connected.
     #[derive(Default)]
@@ -134,6 +207,11 @@ mod platform {
         connected: bool,
         device_name: String,
         low_latency: LowLatency,
+        resume: ResumeWindow,
+        battery_alert: LowBatteryAlert,
+        output_switch: OutputSwitch,
+        /// The microphone was muted by us and must be unmuted.
+        muted_mic: bool,
     }
 
     pub fn run(app: AppHandle, settings: Settings, runtime: Runtime, receiver: Receiver<Message>) {
@@ -142,6 +220,7 @@ mod platform {
         }
         let mut tracker = DeviceTracker::default();
         tracker.set_rssi_min(settings.rssi_min);
+        tracker.set_ear_detection_mode(settings.ear_detection_mode);
         let mut device = Device {
             app,
             runtime,
@@ -157,6 +236,10 @@ mod platform {
             connected: false,
             device_name: String::new(),
             low_latency: LowLatency::default(),
+            resume: ResumeWindow::default(),
+            battery_alert: LowBatteryAlert::default(),
+            output_switch: OutputSwitch::default(),
+            muted_mic: false,
         };
         device.start();
 
@@ -237,6 +320,7 @@ mod platform {
                 }
                 Message::Settings(settings) => {
                     self.tracker.set_rssi_min(settings.rssi_min);
+                    self.tracker.set_ear_detection_mode(settings.ear_detection_mode);
                     let address = self.settings.device_address;
                     self.settings = settings;
                     self.settings.device_address = address;
@@ -257,11 +341,66 @@ mod platform {
             let events = self.tracker.tick(now);
             self.apply(events);
             self.update_low_latency(now);
+            self.app.state::<AppState>().record_battery(&self.view.present());
         }
 
+        fn on_wearing(&mut self, wearing: bool) {
+            if self.settings.mute_mic_when_removed && !wearing {
+                match audio::set_microphone_mute(&self.device_name, true) {
+                    Ok(was_muted) => {
+                        self.muted_mic = !was_muted;
+                        log::info!("Microphone muted while the AirPods are off.");
+                    }
+                    Err(error) => log::warn!("Muting the microphone failed: {error}"),
+                }
+            } else if wearing {
+                self.unmute_mic();
+            }
+            if !self.settings.automatic_ear_detection {
+                return;
+            }
+            let now = Instant::now();
+            let result = if wearing {
+                let pending = self.resume.is_pending();
+                if self.resume.resume(self.settings.resume_limit(), now) {
+                    self.media.resume()
+                } else {
+                    if pending {
+                        log::info!("Not resuming playback: it was paused too long ago.");
+                    } else {
+                        log::info!("Nothing to resume: ear detection did not pause anything.");
+                    }
+                    self.media.forget();
+                    Ok(())
+                }
+            } else {
+                self.resume.paused(now);
+                self.media.pause()
+            };
+            if let Err(error) = result {
+                log::warn!("Controlling media failed: {error}");
+            }
+        }
+
+        /// Unmutes the microphone if we muted it; leaves a microphone the user muted alone.
+        fn unmute_mic(&mut self) {
+            if !std::mem::take(&mut self.muted_mic) {
+                return;
+            }
+            match audio::set_microphone_mute(&self.device_name, false) {
+                Ok(_) => log::info!("Microphone unmuted."),
+                Err(error) => log::warn!("Unmuting the microphone failed: {error}"),
+            }
+        }
+
+        /// Silent stream, default output and microphone follow the connection and the settings.
         fn update_low_latency(&mut self, now: Instant) {
-            let wanted = self.settings.low_audio_latency && self.connected && !self.device_name.is_empty();
-            self.low_latency.update(wanted, &self.device_name, now);
+            let usable = self.connected && !self.device_name.is_empty();
+            self.low_latency.update(self.settings.low_audio_latency && usable, &self.device_name, now);
+            self.output_switch.update(self.settings.auto_switch_output && usable, &self.device_name, now);
+            if self.muted_mic && (!usable || !self.settings.mute_mic_when_removed) {
+                self.unmute_mic();
+            }
         }
 
         fn start_watcher(&mut self) {
@@ -306,6 +445,7 @@ mod platform {
                         log::warn!("Watching the connection of the bound device failed: {error}");
                     }
                     let description = device.description().clone();
+                    self.remember_name(&description.name);
                     log::info!("Bound device found: {} ({:#06x})", description.name, description.product_id);
                     let mut events = self.tracker.bind(description.product_id, &description.name);
                     self.connected = device.is_connected();
@@ -329,11 +469,31 @@ mod platform {
             }
         }
 
+        /// Gives AirPods bound by version 0.7, which kept no names, their name in the known list.
+        fn remember_name(&self, name: &str) {
+            let address = self.settings.device_address;
+            let app = self.app.clone();
+            let state = app.state::<AppState>();
+            if state.settings().known_devices.iter().any(|device| device.address == address && !device.name.is_empty())
+            {
+                return;
+            }
+            if let Err(error) = state.update_settings(&app, |settings| {
+                settings.remember(address, name);
+            }) {
+                log::warn!("Saving the device name failed: {error}");
+            }
+        }
+
         fn unbind(&mut self) {
+            self.app.state::<AppState>().clear_battery_history();
             self.bound = None;
+            self.battery_alert = LowBatteryAlert::default();
+            self.resume = ResumeWindow::default();
             self.connected = false;
-            self.device_name.clear();
+            // With the name still known, so a muted microphone can be unmuted.
             self.update_low_latency(Instant::now());
+            self.device_name.clear();
             self.lookup_at = None;
             let events = self.tracker.unbind();
             self.apply(events);
@@ -364,21 +524,19 @@ mod platform {
                             popup::request_hide(&self.app);
                         }
                     }
-                    TrackerEvent::BothInEar(in_ear) => {
-                        if self.settings.automatic_ear_detection {
-                            let result = if in_ear { self.media.resume() } else { self.media.pause() };
-                            if let Err(error) = result {
-                                log::warn!("Controlling media failed: {error}");
-                            }
-                        }
-                    }
+                    TrackerEvent::Wearing(wearing) => self.on_wearing(wearing),
                 }
             }
             self.publish();
         }
 
-        fn publish(&self) {
-            publish(&self.app, self.view.present());
+        fn publish(&mut self) {
+            let presentation = self.view.present();
+            let warnings = self.battery_alert.update(&presentation);
+            if self.settings.low_battery_warning && !warnings.is_empty() {
+                crate::notify::low_battery(&self.app, &presentation, &warnings);
+            }
+            publish(&self.app, presentation);
         }
     }
 }

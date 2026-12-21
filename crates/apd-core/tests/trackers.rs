@@ -2,7 +2,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use apd_core::trackers::{EarDetectionTracker, Lid, LidTracker};
+use apd_core::trackers::{EarDetectionMode, EarDetectionTracker, Lid, LidTracker, ResumeWindow, WearingSettle};
 use apd_core::{DeviceTracker, Intervals, Side, State, TrackerEvent};
 use common::*;
 
@@ -67,6 +67,60 @@ fn ear_detection_tracker_survives_state_loss() {
     assert_eq!(tracker.update(&state(true, true)), None);
 }
 
+fn worn(left: bool, right: bool) -> State {
+    let mut state = State::default();
+    state.pods.left.is_in_ear = left;
+    state.pods.right.is_in_ear = right;
+    state
+}
+
+#[test]
+fn any_pod_mode_works_with_a_single_pod() {
+    let mut both = EarDetectionTracker::default();
+    let mut any = EarDetectionTracker::default();
+    any.set_mode(EarDetectionMode::AnyPod);
+    for tracker in [&mut both, &mut any] {
+        assert_eq!(tracker.update(&worn(false, false)), None);
+    }
+    // One pod in: only the one-pod mode notices.
+    assert_eq!(both.update(&worn(true, false)), None);
+    assert_eq!(any.update(&worn(true, false)), Some(true));
+    // Second pod in, then one out: only the two-pod mode notices.
+    assert_eq!(both.update(&worn(true, true)), Some(true));
+    assert_eq!(any.update(&worn(true, true)), None);
+    assert_eq!(both.update(&worn(false, true)), Some(false));
+    assert_eq!(any.update(&worn(false, true)), None);
+    // Last pod out.
+    assert_eq!(any.update(&worn(false, false)), Some(false));
+}
+
+#[test]
+fn switching_the_mode_does_not_report_a_change() {
+    let mut tracker = EarDetectionTracker::default();
+    assert_eq!(tracker.update(&worn(true, false)), None);
+    tracker.set_mode(EarDetectionMode::AnyPod);
+    assert_eq!(tracker.update(&worn(true, false)), None);
+    tracker.set_mode(EarDetectionMode::AnyPod);
+    assert_eq!(tracker.update(&worn(false, false)), Some(false));
+}
+
+#[test]
+fn resume_window_respects_the_limit() {
+    let start = Instant::now();
+    let mut window = ResumeWindow::default();
+    assert!(!window.resume(None, start), "nothing was paused");
+    assert!(!window.is_pending());
+    window.paused(start);
+    assert!(window.is_pending());
+    assert!(window.resume(None, start + secs(36_000)));
+    assert!(!window.is_pending(), "resuming ends the pause");
+    assert!(!window.resume(None, start), "the pause ended");
+    window.paused(start);
+    assert!(window.resume(Some(secs(300)), start + secs(300)));
+    window.paused(start);
+    assert!(!window.resume(Some(secs(300)), start + secs(301)));
+}
+
 fn connected_tracker(now: Instant) -> DeviceTracker {
     let mut tracker = DeviceTracker::new(Intervals::default(), now);
     tracker.set_rssi_min(-80);
@@ -89,7 +143,43 @@ fn device_tracker_reports_state_lid_and_ears() {
     let mut raw = default_adv(1, -50, Side::Left);
     raw.apple_data[5] &= !(1 << 3);
     let events = tracker.on_advertisement(&raw, now + secs(1));
-    assert!(events.contains(&TrackerEvent::BothInEar(false)), "{events:?}");
+    assert!(!events.contains(&TrackerEvent::Wearing(false)), "not before it held: {events:?}");
+    assert_eq!(tracker.tick(now + secs(2)), vec![TrackerEvent::Wearing(false)]);
+}
+
+#[test]
+fn device_tracker_ignores_wearing_that_flips_back() {
+    let now = Instant::now();
+    let mut tracker = connected_tracker(now);
+    let worn = default_adv(1, -50, Side::Left);
+    let mut out = worn.clone();
+    out.apple_data[5] &= !(1 << 3);
+    tracker.on_advertisement(&worn, now);
+
+    tracker.on_advertisement(&out, now + secs(1));
+    tracker.on_advertisement(&worn, now + Duration::from_millis(1500));
+    assert!(tracker.tick(now + secs(3)).is_empty(), "a flip back within a second is ignored");
+}
+
+#[test]
+fn wearing_settle_reports_only_lasting_changes() {
+    let start = Instant::now();
+    let mut settle = WearingSettle::default();
+    settle.change(false, start);
+    assert_eq!(settle.poll(start + Duration::from_millis(999)), None);
+    assert_eq!(settle.poll(start + secs(1)), Some(false));
+    assert_eq!(settle.poll(start + secs(2)), None, "reported once");
+
+    settle.change(true, start + secs(3));
+    settle.change(false, start + secs(3));
+    assert_eq!(settle.poll(start + secs(5)), None, "flipped back to the reported value");
+
+    settle.change(true, start + secs(6));
+    settle.change(true, start + Duration::from_millis(6500));
+    assert_eq!(settle.poll(start + secs(7)), Some(true), "a repeated value keeps its start");
+    settle.reset();
+    settle.change(false, start + secs(8));
+    assert_eq!(settle.poll(start + secs(9)), Some(false));
 }
 
 #[test]

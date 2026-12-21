@@ -36,7 +36,17 @@ impl MediaController {
     /// Pauses every playing session.
     pub fn pause(&self) -> Result<()> {
         let mut paused = self.paused.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        for session in sessions()? {
+        let sessions = sessions()?;
+        if !sessions.iter().any(is_playing) {
+            let seen: Vec<String> = sessions.iter().map(app_id).collect();
+            if seen.is_empty() {
+                log::info!("Nothing to pause: no media session is registered with Windows.");
+            } else {
+                log::info!("Nothing to pause: no media session is playing ({}).", seen.join(", "));
+            }
+            return Ok(());
+        }
+        for session in sessions {
             if !is_playing(&session) {
                 continue;
             }
@@ -53,6 +63,11 @@ impl MediaController {
             }
         }
         Ok(())
+    }
+
+    /// Drops the sessions paused by [`Self::pause`] without resuming them.
+    pub fn forget(&self) {
+        self.paused.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
     }
 
     /// Resumes the sessions paused by [`Self::pause`].

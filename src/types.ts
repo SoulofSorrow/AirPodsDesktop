@@ -43,6 +43,13 @@ export interface Presentation {
 export type AppearanceMode = "system" | "light" | "dark";
 export type TrayIconBattery = "disable" | "whenLowBattery" | "always";
 export type TaskbarBattery = "disable" | "text" | "icon";
+export type EarDetectionMode = "bothPods" | "anyPod";
+
+/** AirPods bound before, offered for switching. */
+export interface KnownDevice {
+  address: number;
+  name: string;
+}
 
 export interface Settings {
   languageLocale: string;
@@ -61,6 +68,32 @@ export interface Settings {
   quickConnectDevice: string;
   lowAudioLatency: boolean;
   taskbarBattery: TaskbarBattery;
+  earDetectionMode: EarDetectionMode;
+  /** 0 means playback always resumes. */
+  resumeLimitMinutes: number;
+  lowBatteryWarning: boolean;
+  /** Most recent first, the bound AirPods included. */
+  knownDevices: KnownDevice[];
+  /** E.g. "Ctrl+Alt+A"; empty means none. */
+  shortcutPopup: string;
+  shortcutConnect: string;
+  autoSwitchOutput: boolean;
+  muteMicWhenRemoved: boolean;
+}
+
+/** One minute of battery levels. */
+export interface BatterySample {
+  /** Seconds since 1970. */
+  time: number;
+  left: number | null;
+  right: number | null;
+  case: number | null;
+  charging: boolean;
+}
+
+export interface BatteryHistory {
+  samples: BatterySample[];
+  minutesLeft: number | null;
 }
 
 /** A paired Bluetooth device with an audio endpoint. */

@@ -159,6 +159,18 @@ def read_catalog(path: Path) -> dict[tuple[str, str], str]:
     return translations
 
 
+def write_locale(path: Path, converted: dict[str, str]) -> None:
+    """Writes the converted messages and keeps keys added to the JSON file after the conversion."""
+    kept: dict[str, str] = {}
+    if path.exists():
+        try:
+            existing = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as error:
+            raise SystemExit(f"ERROR: {path} is not valid JSON: {error}") from error
+        kept = {key: value for key, value in existing.items() if key not in KEYS and key not in converted}
+    path.write_text(json.dumps({**converted, **kept}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     if len(sys.argv) != 3:
         print(__doc__, file=sys.stderr)
@@ -168,7 +180,7 @@ def main() -> int:
 
     english = {key: convert_placeholders(source) for key, (_, source) in KEYS.items()}
     english["settings.translatorNames"] = ""
-    (output_dir / "en.json").write_text(json.dumps(english, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_locale(output_dir / "en.json", english)
 
     catalogs = sorted(source_dir.glob("apd_*.ts"))
     if not catalogs:
@@ -180,9 +192,7 @@ def main() -> int:
         result = {
             key: convert_placeholders(translations[entry]) for key, entry in KEYS.items() if entry in translations
         }
-        (output_dir / f"{locale}.json").write_text(
-            json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
+        write_locale(output_dir / f"{locale}.json", result)
         print(f"{locale}: {len(result)}/{len(KEYS)}")
     return 0
 

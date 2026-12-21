@@ -26,6 +26,8 @@ tauri-plugin-log = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
+tauri-plugin-notification = "2"
+tauri-plugin-global-shortcut = "2"
 
 [target.'cfg(windows)'.dependencies]
 apd-windows.workspace = true

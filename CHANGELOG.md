@@ -6,13 +6,34 @@ Changes up to v0.7.0 are described in the
 ## [Unreleased]
 
 Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20-rust-tauri-rewrite.md),
-[docs/changes/2026-12-21-remaining-features.md](docs/changes/2026-12-21-remaining-features.md)
+[docs/changes/2026-12-21-remaining-features.md](docs/changes/2026-12-21-remaining-features.md),
+[docs/changes/2026-12-21-proposed-features.md](docs/changes/2026-12-21-proposed-features.md),
+[docs/changes/2026-12-21-more-features.md](docs/changes/2026-12-21-more-features.md),
+[docs/changes/2026-12-21-ear-detection-logging.md](docs/changes/2026-12-21-ear-detection-logging.md),
+[docs/changes/2026-12-21-ear-detection-settle.md](docs/changes/2026-12-21-ear-detection-settle.md)
 
 ### Added
 
 - Quick Connect, automatic connection on playback, low audio latency and the battery in the taskbar,
   as in version 0.7. Their settings are taken over from 0.7. Quick connect messages appear in the
   battery popup.
+- Ear detection with one AirPod: playback pauses when the last worn AirPod comes out.
+- A limit for resuming playback paused by ear detection (always, or within 5 to 120 minutes).
+- A Windows notification once when an AirPod or the case drops to 20% or less.
+- Switching between up to eight known AirPods in the settings and the tray menu.
+- The supported devices in the README.
+- Global keyboard shortcuts for the battery popup and quick connect.
+- Switching the Windows default output to the AirPods while they are connected, and back.
+- Muting the AirPods' microphone while they are off.
+- A battery chart of the last 24 hours with the estimated time left.
+
+### Fixed
+
+- The log no longer says playback was paused too long ago when nothing was paused; ear detection
+  and media pausing log what they see.
+- Ear detection no longer pauses and resumes several times a second, or when the case closes:
+  each AirPod's own report decides whether it is in the ear, and a change counts once it held for
+  one second.
 
 ### Fixed
 

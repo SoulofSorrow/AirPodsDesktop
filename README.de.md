@@ -31,7 +31,12 @@ in Rust mit [Tauri](https://tauri.app) und einer Vue-Oberfläche.
 * Akkustand beider AirPods und des Etuis im Fenster und im Infobereich.
 * Das Fenster erscheint beim Öffnen des Etuis, ohne der aktiven App den Fokus zu nehmen.
 * Automatische Ohrerkennung: Die Wiedergabe pausiert, wenn ein AirPod herauskommt, und läuft weiter,
-  sobald beide wieder im Ohr sind.
+  sobald beide wieder im Ohr sind, auf Wunsch auch mit nur einem AirPod. Lange pausierte Wiedergabe
+  kann pausiert bleiben.
+* Eine Windows-Benachrichtigung, wenn ein AirPod oder das Ladecase fast leer ist.
+* Wechsel zwischen mehreren AirPods über das Menü im Infobereich.
+* Tastenkürzel, Umschalten des Tons auf die AirPods beim Verbinden, stummes Mikrofon, solange sie
+  nicht getragen werden, und ein Akkudiagramm mit geschätzter Restlaufzeit.
 * Schnellverbindung: Ein Klick auf das Symbol im Infobereich oder der Start der Wiedergabe verbindet
   deine Bluetooth-Kopfhörer.
 * Akkustand in der Taskleiste, als Text oder als Balken.
@@ -39,6 +44,10 @@ in Rust mit [Tauri](https://tauri.app) und einer Vue-Oberfläche.
   werden.
 * Helles, dunkles oder System-Design; 18 Sprachen.
 * Startet auf Wunsch mit Windows und meldet neue Versionen.
+
+## Unterstützte Geräte
+
+AirPods 1, AirPods 2, AirPods 3, AirPods 4, AirPods 4 (ANC), AirPods 5, AirPods Pro, AirPods Pro 2, AirPods Pro 2 (USB-C), AirPods Pro 3, AirPods Max, AirPods Max (USB-C), Powerbeats 3, BeatsX, Beats Solo3, Beats Fit Pro.
 
 ## Systemvoraussetzungen
 
