@@ -113,3 +113,14 @@ fn remembers_names_without_reordering() {
     let names: Vec<&str> = settings.known_devices.iter().map(|device| device.name.as_str()).collect();
     assert_eq!(names, ["New", "Sport", "Office"]);
 }
+
+#[test]
+fn sanitizing_normalizes_shortcuts() {
+    let settings: Settings =
+        serde_json::from_str(r#"{"shortcutPopup":"alt+ctrl+a","shortcutConnect":"Ctrl+Alt+A"}"#).unwrap();
+    let settings = settings.sanitized();
+    assert_eq!(settings.shortcut_popup, "Ctrl+Alt+A");
+    assert_eq!(settings.shortcut_connect, "", "a duplicate is dropped");
+    let broken: Settings = serde_json::from_str(r#"{"shortcutPopup":"A"}"#).unwrap();
+    assert_eq!(broken.sanitized().shortcut_popup, "");
+}

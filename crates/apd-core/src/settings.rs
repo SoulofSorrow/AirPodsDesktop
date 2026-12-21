@@ -85,6 +85,14 @@ pub struct Settings {
     pub low_battery_warning: bool,
     /// AirPods bound before, most recent first, the bound one included.
     pub known_devices: Vec<KnownDevice>,
+    /// Global shortcut that opens the battery popup, e.g. `Ctrl+Alt+A`; empty means none.
+    pub shortcut_popup: String,
+    /// Global shortcut that starts quick connect; empty means none.
+    pub shortcut_connect: String,
+    /// Make the AirPods the Windows default output when they connect, and switch back afterwards.
+    pub auto_switch_output: bool,
+    /// Mute the AirPods' microphone while they are taken off.
+    pub mute_mic_when_removed: bool,
 }
 
 impl Default for Settings {
@@ -109,6 +117,10 @@ impl Default for Settings {
             resume_limit_minutes: 0,
             low_battery_warning: true,
             known_devices: Vec::new(),
+            shortcut_popup: String::new(),
+            shortcut_connect: String::new(),
+            auto_switch_output: false,
+            mute_mic_when_removed: false,
         }
     }
 }
@@ -130,6 +142,12 @@ impl Settings {
         let mut seen = std::collections::HashSet::new();
         self.known_devices.retain(|device| seen.insert(device.address));
         self.known_devices.truncate(MAX_KNOWN_DEVICES);
+        for shortcut in [&mut self.shortcut_popup, &mut self.shortcut_connect] {
+            *shortcut = crate::shortcut::normalize(shortcut).unwrap_or_default();
+        }
+        if self.shortcut_connect == self.shortcut_popup {
+            self.shortcut_connect.clear();
+        }
         self
     }
 
