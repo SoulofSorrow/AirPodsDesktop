@@ -101,4 +101,10 @@ describe("Popup", () => {
     await flushPromises();
     expect(popup.find(".notice").exists()).toBe(false);
   });
+
+  it("hides a window that is shown without its sheet", async () => {
+    await mounted();
+    handlers.hide?.();
+    expect(hidePopup).toHaveBeenCalledTimes(1);
+  });
 });

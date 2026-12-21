@@ -43,8 +43,9 @@ pub fn hide_popup(app: AppHandle) -> CommandResult<()> {
     popup::hide(&app).map_err(|error| error.to_string())
 }
 
+/// Async, so the command does not run on the main thread while the window is built.
 #[tauri::command]
-pub fn open_settings(app: AppHandle, section: Option<String>) {
+pub async fn open_settings(app: AppHandle, section: Option<String>) {
     settings_window::open(&app, section.as_deref());
 }
 
