@@ -5,6 +5,7 @@
 | `architecture.md` | Crates, threads, data flow, windows, quick connect, low audio latency, taskbar battery, settings file and logs |
 | `assets.md` | Animations, stills and translations: formats and how they were converted |
 | `Release.md` | Release process with the Makefile and the CI workflow |
+| `Testing.md` | Manual tests per branch and the merge order of the open pull requests |
 | `changes/` | One file per change set, named `YYYY-MM-DD-<short-slug>.md` |
 
 Contributor conventions are in `AGENTS.md` at the repository root.
@@ -19,6 +20,8 @@ Contributor conventions are in `AGENTS.md` at the repository root.
 | `changes/2026-12-21-remaining-features.md` | Quick Connect, low audio latency and taskbar battery |
 | `changes/2026-12-21-proposed-features.md` | One-AirPod ear detection, resume limit, low battery warning, switching AirPods |
 | `changes/2026-12-21-ear-detection-logging.md` | Correct resume message, logging for ear detection and media pausing |
+| `changes/2026-12-21-test-merge-guide.md` | Manual test plan and merge order |
+| `changes/2026-12-21-settings-window-deadlock.md` | Settings window stayed white on Windows |
 
 ## Change file template
 

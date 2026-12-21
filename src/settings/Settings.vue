@@ -141,6 +141,10 @@ onMounted(async () => {
     await events.update((next) => (update.value = next)),
   );
   await adopt(await run(api.settings));
+  if (!settings.value) {
+    // Keep the error on screen: without settings there is nothing else to show.
+    return;
+  }
   update.value = (await run(api.update)) ?? null;
   show((window as { __APD_SECTION__?: string }).__APD_SECTION__ ?? "general");
 });
@@ -450,6 +454,9 @@ onBeforeUnmount(() => unlisten.forEach((stop) => stop()));
       </section>
     </main>
   </div>
+  <div v-else-if="error" class="window failed">
+    <p class="error" role="alert">{{ error }}</p>
+  </div>
 </template>
 
 <style scoped>
@@ -601,6 +608,10 @@ input[type="range"] {
 }
 .actions button {
   min-width: 0;
+}
+.window.failed {
+  display: block;
+  padding: 24px;
 }
 .error {
   padding: 8px 12px;

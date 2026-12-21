@@ -26,6 +26,11 @@ Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20
 - The log no longer says playback was paused too long ago when nothing was paused; ear detection
   and media pausing log what they see.
 
+### Fixed
+
+- The settings window no longer stays white when opened from the popup or the tray menu.
+- A tray click opens the popup reliably after it was dismissed by clicking elsewhere.
+
 ### Changed
 
 - Rewritten in Rust with Tauri and a Vue frontend. The app no longer ships Qt and FFmpeg; the

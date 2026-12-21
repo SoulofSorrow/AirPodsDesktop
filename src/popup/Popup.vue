@@ -112,7 +112,13 @@ function show(request?: PopupShow): void {
 }
 
 function hide(): void {
-  if (!visible.value || leaving.value) {
+  if (leaving.value) {
+    return;
+  }
+  if (!visible.value) {
+    // The window may still be shown without its sheet, e.g. after a hide that raced a show:
+    // hide it, or it stays an invisible area that ignores every tray click.
+    api.hidePopup().catch((error: unknown) => console.error("hide_popup failed", error));
     return;
   }
   clearTimer();
