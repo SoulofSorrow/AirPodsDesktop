@@ -31,10 +31,11 @@ with [Tauri](https://tauri.app) and a Vue frontend.
 * Battery of both pods and the case in a popup and in the tray.
 * The popup appears when the case is opened, without taking the focus from the app in use.
 * Automatic ear detection: media pauses when a pod comes out and resumes when both are back in.
+* Quick Connect: a tray click, or audio starting to play, reconnects your Bluetooth headphones.
+* Battery in the taskbar, as text or as bars.
+* Low audio latency: keeps the AirPods' output awake so short sounds are not cut off.
 * Light, dark or system theme; 18 languages.
 * Starts with Windows if you like, and tells you about new versions.
-
-Quick Connect, the taskbar battery and the low audio latency mode of version 0.7 are not ported yet.
 
 ## System requirements
 

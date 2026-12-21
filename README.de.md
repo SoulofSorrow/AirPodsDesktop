@@ -32,11 +32,13 @@ in Rust mit [Tauri](https://tauri.app) und einer Vue-Oberfläche.
 * Das Fenster erscheint beim Öffnen des Etuis, ohne der aktiven App den Fokus zu nehmen.
 * Automatische Ohrerkennung: Die Wiedergabe pausiert, wenn ein AirPod herauskommt, und läuft weiter,
   sobald beide wieder im Ohr sind.
+* Schnellverbindung: Ein Klick auf das Symbol im Infobereich oder der Start der Wiedergabe verbindet
+  deine Bluetooth-Kopfhörer.
+* Akkustand in der Taskleiste, als Text oder als Balken.
+* Niedrige Audiolatenz: Hält die Audioausgabe der AirPods wach, damit kurze Töne nicht abgeschnitten
+  werden.
 * Helles, dunkles oder System-Design; 18 Sprachen.
 * Startet auf Wunsch mit Windows und meldet neue Versionen.
-
-Quick Connect, der Akkustand in der Taskleiste und der Modus für geringe Audiolatenz aus Version 0.7
-sind noch nicht portiert.
 
 ## Systemvoraussetzungen
 

@@ -2,6 +2,7 @@
 
 use apd_core::model::Model;
 use apd_core::presentation::Presentation;
+use apd_core::quick_connect::AudioDevice;
 use apd_core::settings::Settings;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -9,7 +10,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::runtime::Message;
 use crate::state::{AppState, UpdateInfo};
-use crate::{autostart, popup, settings_window, update};
+use crate::{autostart, popup, quick_connect, settings_window, update};
 
 type CommandResult<T> = Result<T, String>;
 
@@ -55,6 +56,11 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 fn apply_settings(app: &AppHandle, previous: &Settings, next: &Settings) -> CommandResult<()> {
     let state = app.state::<AppState>();
     state.runtime.send(Message::Settings(next.clone()));
+    state.quick_connect.send(quick_connect::Message::Settings(next.clone()));
+    if previous.taskbar_battery != next.taskbar_battery {
+        state.taskbar.configure(app, next.taskbar_battery);
+        state.taskbar.show(&state.presentation());
+    }
     if previous.auto_run != next.auto_run {
         autostart::set(app, next.auto_run)?;
     }
@@ -108,6 +114,12 @@ fn paired_devices() -> CommandResult<Vec<PairedDevice>> {
 #[tauri::command]
 pub async fn list_paired_devices() -> CommandResult<Vec<PairedDevice>> {
     tauri::async_runtime::spawn_blocking(paired_devices).await.map_err(|error| error.to_string())?
+}
+
+/// Paired Bluetooth audio devices for quick connect; enumeration waits for Windows.
+#[tauri::command]
+pub async fn list_audio_devices() -> CommandResult<Vec<AudioDevice>> {
+    tauri::async_runtime::spawn_blocking(quick_connect::audio_devices).await.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

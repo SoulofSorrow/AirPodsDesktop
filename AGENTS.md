@@ -6,8 +6,8 @@ AirPodsDesktop is a Windows tray app in Rust with Tauri 2 and a Vue 3 / TypeScri
 
 | Path | Content |
 | --- | --- |
-| `crates/apd-core/` | Platform independent logic: advertisement parsing, state merging, trackers, presentation, settings, update selection. Fully tested. |
-| `crates/apd-windows/` | Windows access through `windows-rs`: BLE watcher, paired devices, media sessions, registry of the Qt version, window helpers. Compiles to nothing elsewhere. |
+| `crates/apd-core/` | Platform independent logic: advertisement parsing, state merging, trackers, presentation, quick connect state machine, taskbar geometry, settings, update selection. Fully tested. |
+| `crates/apd-windows/` | Windows access through `windows-rs`: BLE watcher, paired devices, media sessions, audio endpoints and reconnect, silent stream, taskbar display, registry of the Qt version, window helpers. Compiles to nothing elsewhere. |
 | `src-tauri/` | The app: device runtime thread, tray, popup and settings windows, commands, update check. |
 | `src/` | Frontend: `popup/`, `settings/`, shared `components/`, `locales/` (also read by the tray). |
 | `public/` | Converted animations (VP9 WebM with alpha) and stills (WebP). |

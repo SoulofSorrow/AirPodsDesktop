@@ -26,6 +26,49 @@ KEYS: dict[str, tuple[str, str]] = {
         "No paired device found.\nYou need to pair your AirPods in Windows Bluetooth Settings first.",
     ),
     "bind.confirm": ("SelectWindow", "Select"),
+    "quickConnect.title": ("Gui::TrayIcon", "Quick connect"),
+    "quickConnect.disabled": ("Gui::TrayIcon", "Quick connection is disabled."),
+    "quickConnect.noDevice": ("Gui::TrayIcon", "Choose a Bluetooth audio device in Settings first."),
+    "quickConnect.unavailable": (
+        "Gui::TrayIcon",
+        "The selected device is not available. Turn it on or bring it into range.",
+    ),
+    "quickConnect.connecting": ("Gui::TrayIcon", "Connecting to %1..."),
+    "quickConnect.timedOut": ("Gui::TrayIcon", "Connection to %1 timed out."),
+    "quickConnect.failed": ("Gui::TrayIcon", "Windows could not connect to %1."),
+    "settings.quickConnect": ("SettingsWindow", "Connect the selected device on a tray icon click"),
+    "settings.quickConnectDescription": (
+        "QObject",
+        (
+            "Single-click the tray icon to connect the selected device when disconnected, or show battery "
+            "information when connected. Battery information opens automatically after a successful connection."
+        ),
+    ),
+    "settings.quickConnectDevice": ("SettingsWindow", "Device"),
+    "settings.quickConnectDeviceDescription": (
+        "SettingsWindow",
+        "The paired Bluetooth audio device a tray icon click connects.",
+    ),
+    "settings.savedDeviceUnavailable": ("Gui::SettingsWindow", "Saved device (not available)"),
+    "settings.audioAutoConnect": ("SettingsWindow", "Connect automatically when audio starts playing"),
+    "settings.audioAutoConnectDescription": (
+        "QObject",
+        (
+            "Connect the selected device when audio starts playing and it is disconnected. After a failure, "
+            "wait at least 30 seconds and start playback again to retry."
+        ),
+    ),
+    "settings.lowLatency": ("SettingsWindow", "Low audio latency"),
+    "settings.lowLatencyDescription": (
+        "QObject",
+        (
+            "Keeps the audio device awake while your AirPods are connected so short sounds start immediately. "
+            "This may produce audible hiss and use more battery."
+        ),
+    ),
+    "settings.taskbarBattery": ("SettingsWindow", "Display battery on taskbar"),
+    "settings.taskbarBatteryText": ("SettingsWindow", "As text"),
+    "settings.taskbarBatteryIcon": ("SettingsWindow", "As icon"),
     "tray.left": ("Gui::TrayIcon", "Left"),
     "tray.right": ("Gui::TrayIcon", "Right"),
     "tray.case": ("Gui::TrayIcon", "Case"),

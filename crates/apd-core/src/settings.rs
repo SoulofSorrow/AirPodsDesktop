@@ -24,6 +24,15 @@ pub enum TrayIconBattery {
     Always,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TaskbarBattery {
+    #[default]
+    Disable,
+    Text,
+    Icon,
+}
+
 /// Lowest and highest RSSI floor the settings allow, in dBm.
 pub const RSSI_MIN_RANGE: std::ops::RangeInclusive<i16> = -100..=-50;
 
@@ -47,6 +56,15 @@ pub struct Settings {
     pub skipped_version: String,
     /// Offer pre-releases as updates.
     pub include_prereleases: bool,
+    /// A tray click connects the quick connect device when it is not connected.
+    pub quick_connect: bool,
+    /// Connect the quick connect device when another app starts playing audio.
+    pub audio_auto_connect: bool,
+    /// Container id (`{GUID}`) of the Bluetooth audio device quick connect reconnects.
+    pub quick_connect_device: String,
+    /// Keep a silent stream open to the bound device, so short sounds start without delay.
+    pub low_audio_latency: bool,
+    pub taskbar_battery: TaskbarBattery,
 }
 
 impl Default for Settings {
@@ -62,6 +80,11 @@ impl Default for Settings {
             tray_icon_battery: TrayIconBattery::Disable,
             skipped_version: String::new(),
             include_prereleases: false,
+            quick_connect: false,
+            audio_auto_connect: false,
+            quick_connect_device: String::new(),
+            low_audio_latency: false,
+            taskbar_battery: TaskbarBattery::Disable,
         }
     }
 }
@@ -147,6 +170,25 @@ impl Settings {
         }
         if let Some(version) = value("skipped_version") {
             settings.skipped_version = version;
+        }
+        if let Some(enabled) = boolean("tray_quick_connect_enabled") {
+            settings.quick_connect = enabled;
+        }
+        if let Some(enabled) = boolean("audio_auto_connect_enabled") {
+            settings.audio_auto_connect = enabled;
+        }
+        if let Some(device) = value("tray_quick_connect_device_id") {
+            settings.quick_connect_device = device;
+        }
+        if let Some(enabled) = boolean("low_audio_latency") {
+            settings.low_audio_latency = enabled;
+        }
+        if let Some(behavior) = value("battery_on_taskbar") {
+            settings.taskbar_battery = match behavior.as_str() {
+                "Text" => TaskbarBattery::Text,
+                "Icon" => TaskbarBattery::Icon,
+                _ => TaskbarBattery::Disable,
+            };
         }
         settings.sanitized()
     }

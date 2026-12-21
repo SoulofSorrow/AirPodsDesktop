@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use apd_core::settings::{AppearanceMode, Settings, TrayIconBattery};
+use apd_core::settings::{AppearanceMode, Settings, TaskbarBattery, TrayIconBattery};
 
 #[test]
 fn round_trips_through_a_file() {
@@ -40,6 +40,11 @@ fn migrates_settings_of_the_qt_version() {
         ("rssi_min", "-70"),
         ("tray_icon_battery", "WhenLowBattery"),
         ("automatic_ear_detection", "not a bool"),
+        ("tray_quick_connect_enabled", "true"),
+        ("audio_auto_connect_enabled", "true"),
+        ("tray_quick_connect_device_id", "{0D2E4A8C-1111-2222-3333-444455556666}"),
+        ("low_audio_latency", "true"),
+        ("battery_on_taskbar", "Icon"),
     ]);
     let settings = Settings::from_legacy(|key| legacy.get(key).map(|value| (*value).to_owned()));
     assert!(settings.auto_run);
@@ -48,4 +53,17 @@ fn migrates_settings_of_the_qt_version() {
     assert_eq!(settings.rssi_min, -70);
     assert_eq!(settings.tray_icon_battery, TrayIconBattery::WhenLowBattery);
     assert!(settings.automatic_ear_detection, "malformed values keep their defaults");
+    assert!(settings.quick_connect);
+    assert!(settings.audio_auto_connect);
+    assert_eq!(settings.quick_connect_device, "{0D2E4A8C-1111-2222-3333-444455556666}");
+    assert!(settings.low_audio_latency);
+    assert_eq!(settings.taskbar_battery, TaskbarBattery::Icon);
+}
+
+#[test]
+fn reads_files_without_the_newer_fields() {
+    let settings: Settings = serde_json::from_str(r#"{"autoRun": true}"#).unwrap();
+    assert!(settings.auto_run);
+    assert!(!settings.quick_connect);
+    assert_eq!(settings.taskbar_battery, TaskbarBattery::Disable);
 }
