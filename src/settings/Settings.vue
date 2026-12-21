@@ -6,7 +6,7 @@ import { useI18n } from "vue-i18n";
 import { api, events } from "../api";
 import { nativeName, setLocale } from "../i18n";
 import { setAppearance } from "../theme";
-import type { AppInfo, AudioDevice, PairedDevice, Settings, UpdateInfo } from "../types";
+import type { AppInfo, AudioDevice, KnownDevice, PairedDevice, Settings, UpdateInfo } from "../types";
 
 const { t } = useI18n();
 
@@ -82,8 +82,23 @@ const savedDeviceMissing = computed(
 );
 
 async function bind(device: PairedDevice): Promise<void> {
+  await adopt(await run(() => api.bind(device.address, device.name)));
+}
+
+async function switchTo(device: KnownDevice): Promise<void> {
   await adopt(await run(() => api.bind(device.address)));
 }
+
+async function forget(device: KnownDevice): Promise<void> {
+  await adopt(await run(() => api.forget(device.address)));
+}
+
+/** Bluetooth address as the 12 hex digits Windows shows, for AirPods without a known name. */
+function deviceLabel(device: KnownDevice): string {
+  return device.name || device.address.toString(16).toUpperCase().padStart(12, "0");
+}
+
+const resumeChoices = [0, 5, 15, 30, 60, 120];
 
 async function unbind(): Promise<void> {
   await adopt(await run(api.unbind));
@@ -229,6 +244,36 @@ onBeforeUnmount(() => unlisten.forEach((stop) => stop()));
           </label>
           <label class="row">
             <span>
+              {{ t("settings.earDetectionMode") }}
+              <small>{{ t("settings.earDetectionModeDescription") }}</small>
+            </span>
+            <select
+              :value="settings.earDetectionMode"
+              :disabled="!settings.automaticEarDetection"
+              @change="change('earDetectionMode', ($event.target as HTMLSelectElement).value as Settings['earDetectionMode'])"
+            >
+              <option value="bothPods">{{ t("settings.earDetectionBoth") }}</option>
+              <option value="anyPod">{{ t("settings.earDetectionAny") }}</option>
+            </select>
+          </label>
+          <label class="row">
+            <span>
+              {{ t("settings.resumeLimit") }}
+              <small>{{ t("settings.resumeLimitDescription") }}</small>
+            </span>
+            <select
+              class="wide"
+              :value="settings.resumeLimitMinutes"
+              :disabled="!settings.automaticEarDetection"
+              @change="change('resumeLimitMinutes', Number(($event.target as HTMLSelectElement).value))"
+            >
+              <option v-for="minutes in resumeChoices" :key="minutes" :value="minutes">
+                {{ minutes === 0 ? t("settings.resumeAlways") : t("settings.resumeMinutes", [minutes]) }}
+              </option>
+            </select>
+          </label>
+          <label class="row">
+            <span>
               {{ t("settings.lidPopup") }}
               <small>{{ t("settings.lidPopupDescription") }}</small>
             </span>
@@ -260,6 +305,18 @@ onBeforeUnmount(() => unlisten.forEach((stop) => stop()));
               role="switch"
               :checked="settings.lowAudioLatency"
               @change="change('lowAudioLatency', !settings.lowAudioLatency)"
+            />
+          </label>
+          <label class="row">
+            <span>
+              {{ t("settings.lowBatteryWarning") }}
+              <small>{{ t("settings.lowBatteryWarningDescription") }}</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              :checked="settings.lowBatteryWarning"
+              @change="change('lowBatteryWarning', !settings.lowBatteryWarning)"
             />
           </label>
         </div>
@@ -333,6 +390,20 @@ onBeforeUnmount(() => unlisten.forEach((stop) => stop()));
               </span>
               <span class="dot" :class="{ on: device.connected }" />
             </button>
+          </div>
+        </template>
+        <template v-if="settings.knownDevices.length > 0">
+          <h2>{{ t("settings.knownDevices") }}</h2>
+          <p class="muted">{{ t("settings.knownDevicesDescription") }}</p>
+          <div class="group">
+            <div v-for="device in settings.knownDevices" :key="device.address" class="row">
+              <span>{{ deviceLabel(device) }}</span>
+              <span class="actions">
+                <span v-if="device.address === settings.deviceAddress" class="muted">{{ t("settings.currentDevice") }}</span>
+                <button v-else type="button" @click="switchTo(device)">{{ t("settings.switchDevice") }}</button>
+                <button type="button" @click="forget(device)">{{ t("settings.forgetDevice") }}</button>
+              </span>
+            </div>
           </div>
         </template>
         <h2>{{ t("settings.diagnostics") }}</h2>
@@ -525,7 +596,11 @@ input[type="range"] {
 }
 .actions {
   display: flex;
+  align-items: center;
   gap: 8px;
+}
+.actions button {
+  min-width: 0;
 }
 .error {
   padding: 8px 12px;

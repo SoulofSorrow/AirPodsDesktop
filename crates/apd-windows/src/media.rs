@@ -55,6 +55,11 @@ impl MediaController {
         Ok(())
     }
 
+    /// Drops the sessions paused by [`Self::pause`] without resuming them.
+    pub fn forget(&self) {
+        self.paused.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+    }
+
     /// Resumes the sessions paused by [`Self::pause`].
     pub fn resume(&self) -> Result<()> {
         let ids = std::mem::take(&mut *self.paused.lock().unwrap_or_else(std::sync::PoisonError::into_inner));

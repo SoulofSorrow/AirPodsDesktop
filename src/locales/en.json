@@ -75,5 +75,22 @@
   "update.newVersion": "New version",
   "update.preview": "Preview release",
   "update.stable": "Stable release",
-  "update.noNotes": "No release notes for this version"
+  "update.noNotes": "No release notes for this version",
+  "tray.switchDevice": "Switch AirPods",
+  "notify.lowBatteryTitle": "Low battery",
+  "settings.earDetectionMode": "Ear detection reacts to",
+  "settings.earDetectionModeDescription": "With one AirPod, playback also pauses and resumes while you wear a single AirPod; it pauses when the last one comes out.",
+  "settings.earDetectionBoth": "Both AirPods",
+  "settings.earDetectionAny": "One AirPod",
+  "settings.resumeLimit": "Resume playback",
+  "settings.resumeLimitDescription": "Playback paused by ear detection does not resume if it was paused longer ago than this.",
+  "settings.resumeAlways": "Always",
+  "settings.resumeMinutes": "Within {0} minutes",
+  "settings.lowBatteryWarning": "Warn when the battery is low",
+  "settings.lowBatteryWarningDescription": "Shows a Windows notification once when an AirPod or the case drops to 20% or less.",
+  "settings.knownDevices": "Your AirPods",
+  "settings.knownDevicesDescription": "AirPods you bound before. Switch between them here or in the tray menu.",
+  "settings.switchDevice": "Switch",
+  "settings.forgetDevice": "Forget",
+  "settings.currentDevice": "In use"
 }

@@ -51,9 +51,11 @@ mod platform {
     use std::sync::mpsc::{Receiver, RecvTimeoutError};
     use std::time::{Duration, Instant};
 
+    use apd_core::battery_alert::LowBatteryAlert;
     use apd_core::presentation::{Status, ViewModel};
     use apd_core::settings::Settings;
     use apd_core::tracker::{DeviceTracker, TrackerEvent};
+    use apd_core::trackers::ResumeWindow;
     use apd_windows::advertisement::AdvertisementWatcher;
     use apd_windows::audio::SilentStream;
     use apd_windows::devices::{BoundDevice, Lookup};
@@ -134,6 +136,8 @@ mod platform {
         connected: bool,
         device_name: String,
         low_latency: LowLatency,
+        resume: ResumeWindow,
+        battery_alert: LowBatteryAlert,
     }
 
     pub fn run(app: AppHandle, settings: Settings, runtime: Runtime, receiver: Receiver<Message>) {
@@ -142,6 +146,7 @@ mod platform {
         }
         let mut tracker = DeviceTracker::default();
         tracker.set_rssi_min(settings.rssi_min);
+        tracker.set_ear_detection_mode(settings.ear_detection_mode);
         let mut device = Device {
             app,
             runtime,
@@ -157,6 +162,8 @@ mod platform {
             connected: false,
             device_name: String::new(),
             low_latency: LowLatency::default(),
+            resume: ResumeWindow::default(),
+            battery_alert: LowBatteryAlert::default(),
         };
         device.start();
 
@@ -237,6 +244,7 @@ mod platform {
                 }
                 Message::Settings(settings) => {
                     self.tracker.set_rssi_min(settings.rssi_min);
+                    self.tracker.set_ear_detection_mode(settings.ear_detection_mode);
                     let address = self.settings.device_address;
                     self.settings = settings;
                     self.settings.device_address = address;
@@ -257,6 +265,28 @@ mod platform {
             let events = self.tracker.tick(now);
             self.apply(events);
             self.update_low_latency(now);
+        }
+
+        fn on_wearing(&mut self, wearing: bool) {
+            if !self.settings.automatic_ear_detection {
+                return;
+            }
+            let now = Instant::now();
+            let result = if wearing {
+                if self.resume.resume(self.settings.resume_limit(), now) {
+                    self.media.resume()
+                } else {
+                    log::info!("Not resuming playback: it was paused too long ago.");
+                    self.media.forget();
+                    Ok(())
+                }
+            } else {
+                self.resume.paused(now);
+                self.media.pause()
+            };
+            if let Err(error) = result {
+                log::warn!("Controlling media failed: {error}");
+            }
         }
 
         fn update_low_latency(&mut self, now: Instant) {
@@ -306,6 +336,7 @@ mod platform {
                         log::warn!("Watching the connection of the bound device failed: {error}");
                     }
                     let description = device.description().clone();
+                    self.remember_name(&description.name);
                     log::info!("Bound device found: {} ({:#06x})", description.name, description.product_id);
                     let mut events = self.tracker.bind(description.product_id, &description.name);
                     self.connected = device.is_connected();
@@ -329,8 +360,26 @@ mod platform {
             }
         }
 
+        /// Gives AirPods bound by version 0.7, which kept no names, their name in the known list.
+        fn remember_name(&self, name: &str) {
+            let address = self.settings.device_address;
+            let app = self.app.clone();
+            let state = app.state::<AppState>();
+            if state.settings().known_devices.iter().any(|device| device.address == address && !device.name.is_empty())
+            {
+                return;
+            }
+            if let Err(error) = state.update_settings(&app, |settings| {
+                settings.remember(address, name);
+            }) {
+                log::warn!("Saving the device name failed: {error}");
+            }
+        }
+
         fn unbind(&mut self) {
             self.bound = None;
+            self.battery_alert = LowBatteryAlert::default();
+            self.resume = ResumeWindow::default();
             self.connected = false;
             self.device_name.clear();
             self.update_low_latency(Instant::now());
@@ -364,21 +413,19 @@ mod platform {
                             popup::request_hide(&self.app);
                         }
                     }
-                    TrackerEvent::BothInEar(in_ear) => {
-                        if self.settings.automatic_ear_detection {
-                            let result = if in_ear { self.media.resume() } else { self.media.pause() };
-                            if let Err(error) = result {
-                                log::warn!("Controlling media failed: {error}");
-                            }
-                        }
-                    }
+                    TrackerEvent::Wearing(wearing) => self.on_wearing(wearing),
                 }
             }
             self.publish();
         }
 
-        fn publish(&self) {
-            publish(&self.app, self.view.present());
+        fn publish(&mut self) {
+            let presentation = self.view.present();
+            let warnings = self.battery_alert.update(&presentation);
+            if self.settings.low_battery_warning && !warnings.is_empty() {
+                crate::notify::low_battery(&self.app, &presentation, &warnings);
+            }
+            publish(&self.app, presentation);
         }
     }
 }

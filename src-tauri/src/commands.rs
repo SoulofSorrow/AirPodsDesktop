@@ -121,14 +121,25 @@ pub async fn list_audio_devices() -> CommandResult<Vec<AudioDevice>> {
     tauri::async_runtime::spawn_blocking(quick_connect::audio_devices).await.map_err(|error| error.to_string())?
 }
 
+/// Binds AirPods, or switches to other known AirPods. `name` may be empty for known ones.
 #[tauri::command]
-pub fn bind_device(app: AppHandle, state: State<'_, AppState>, address: u64) -> CommandResult<Settings> {
+pub fn bind_device(app: AppHandle, state: State<'_, AppState>, address: u64, name: String) -> CommandResult<Settings> {
+    bind(&app, &state, address, &name)
+}
+
+pub fn bind(app: &AppHandle, state: &AppState, address: u64, name: &str) -> CommandResult<Settings> {
     if address == 0 {
         return Err("invalid device address".into());
     }
-    let next = state.update_settings(&app, |settings| settings.device_address = address)?;
+    let next = state.update_settings(app, |settings| settings.bind(address, name))?;
     state.runtime.send(Message::Bind(address));
     Ok(next)
+}
+
+/// Removes AirPods from the list of known AirPods; the bound AirPods stay bound.
+#[tauri::command]
+pub fn forget_device(app: AppHandle, state: State<'_, AppState>, address: u64) -> CommandResult<Settings> {
+    state.update_settings(&app, |settings| settings.forget(address))
 }
 
 #[tauri::command]

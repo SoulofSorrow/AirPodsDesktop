@@ -75,5 +75,22 @@
   "update.newVersion": "Neue Version",
   "update.preview": "Vorabversion",
   "update.stable": "Stabile Version",
-  "update.noNotes": "Keine Versionshinweise für diese Version"
+  "update.noNotes": "Keine Versionshinweise für diese Version",
+  "tray.switchDevice": "AirPods wechseln",
+  "notify.lowBatteryTitle": "Akku fast leer",
+  "settings.earDetectionMode": "Ohrerkennung reagiert auf",
+  "settings.earDetectionModeDescription": "Mit „Ein AirPod“ pausiert und startet die Wiedergabe auch, wenn du nur einen AirPod trägst; sie pausiert, sobald der letzte herauskommt.",
+  "settings.earDetectionBoth": "Beide AirPods",
+  "settings.earDetectionAny": "Ein AirPod",
+  "settings.resumeLimit": "Wiedergabe fortsetzen",
+  "settings.resumeLimitDescription": "Von der Ohrerkennung pausierte Wiedergabe startet nicht wieder, wenn die Pause länger zurückliegt.",
+  "settings.resumeAlways": "Immer",
+  "settings.resumeMinutes": "Innerhalb von {0} Minuten",
+  "settings.lowBatteryWarning": "Bei niedrigem Akkustand warnen",
+  "settings.lowBatteryWarningDescription": "Zeigt einmal eine Windows-Benachrichtigung, wenn ein AirPod oder das Ladecase auf 20 % oder weniger fällt.",
+  "settings.knownDevices": "Deine AirPods",
+  "settings.knownDevicesDescription": "Früher gekoppelte AirPods. Wechsle hier oder im Menü des Infobereichs zwischen ihnen.",
+  "settings.switchDevice": "Wechseln",
+  "settings.forgetDevice": "Vergessen",
+  "settings.currentDevice": "In Verwendung"
 }

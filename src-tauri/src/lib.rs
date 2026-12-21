@@ -4,6 +4,7 @@ mod autostart;
 mod battery_icon;
 mod commands;
 mod i18n;
+mod notify;
 mod popup;
 mod quick_connect;
 mod runtime;
@@ -118,6 +119,7 @@ pub fn run() {
         .plugin(log)
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             commands::get_presentation,
             commands::hide_popup,
@@ -128,6 +130,7 @@ pub fn run() {
             commands::list_paired_devices,
             commands::list_audio_devices,
             commands::bind_device,
+            commands::forget_device,
             commands::unbind_device,
             commands::open_logs,
             commands::app_info,
