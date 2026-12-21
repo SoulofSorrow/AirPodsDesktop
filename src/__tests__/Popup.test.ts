@@ -80,4 +80,10 @@ describe("Popup", () => {
     vi.advanceTimersByTime(10_250);
     expect(hidePopup).toHaveBeenCalledTimes(1);
   });
+
+  it("hides a window that is shown without its sheet", async () => {
+    await mounted();
+    handlers.hide?.();
+    expect(hidePopup).toHaveBeenCalledTimes(1);
+  });
 });
