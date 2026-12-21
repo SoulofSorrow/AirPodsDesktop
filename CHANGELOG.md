@@ -8,7 +8,8 @@ Changes up to v0.7.0 are described in the
 Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20-rust-tauri-rewrite.md),
 [docs/changes/2026-12-21-remaining-features.md](docs/changes/2026-12-21-remaining-features.md),
 [docs/changes/2026-12-21-proposed-features.md](docs/changes/2026-12-21-proposed-features.md),
-[docs/changes/2026-12-21-more-features.md](docs/changes/2026-12-21-more-features.md)
+[docs/changes/2026-12-21-more-features.md](docs/changes/2026-12-21-more-features.md),
+[docs/changes/2026-12-21-ear-detection-logging.md](docs/changes/2026-12-21-ear-detection-logging.md)
 
 ### Added
 
@@ -24,6 +25,11 @@ Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20
 - Switching the Windows default output to the AirPods while they are connected, and back.
 - Muting the AirPods' microphone while they are off.
 - A battery chart of the last 24 hours with the estimated time left.
+
+### Fixed
+
+- The log no longer says playback was paused too long ago when nothing was paused; ear detection
+  and media pausing log what they see.
 
 ### Changed
 

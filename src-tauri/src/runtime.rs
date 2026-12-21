@@ -361,10 +361,15 @@ mod platform {
             }
             let now = Instant::now();
             let result = if wearing {
+                let pending = self.resume.is_pending();
                 if self.resume.resume(self.settings.resume_limit(), now) {
                     self.media.resume()
                 } else {
-                    log::info!("Not resuming playback: it was paused too long ago.");
+                    if pending {
+                        log::info!("Not resuming playback: it was paused too long ago.");
+                    } else {
+                        log::info!("Nothing to resume: ear detection did not pause anything.");
+                    }
                     self.media.forget();
                     Ok(())
                 }
