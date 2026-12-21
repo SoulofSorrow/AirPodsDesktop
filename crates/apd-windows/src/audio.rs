@@ -351,22 +351,24 @@ fn friendly_name(device: &IMMDevice) -> Option<String> {
     property_text(&read_property(device, &PKEY_Device_FriendlyName).ok()?)
 }
 
-/// The output whose name contains `device_name`, e.g. "Headphones (Julian's AirPods Pro)", else
-/// the default output.
+/// The active output whose name contains `device_name`, e.g. "Headphones (Julian's AirPods
+/// Pro)". The default output for an empty name. Never another device's output: keeping the
+/// speakers awake instead of the AirPods helps nobody.
 fn output_for(enumerator: &IMMDeviceEnumerator, device_name: &str) -> Result<IMMDevice> {
     let wanted = device_name.to_lowercase();
-    if !wanted.is_empty() {
-        // SAFETY: COM calls on interfaces we hold.
-        let outputs = unsafe { enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) }?;
-        for index in 0..unsafe { outputs.GetCount() }? {
-            let Ok(output) = (unsafe { outputs.Item(index) }) else { continue };
-            if friendly_name(&output).is_some_and(|name| name.to_lowercase().contains(&wanted)) {
-                return Ok(output);
-            }
+    if wanted.is_empty() {
+        // SAFETY: COM call on an interface we hold.
+        return Ok(unsafe { enumerator.GetDefaultAudioEndpoint(eRender, eConsole) }?);
+    }
+    // SAFETY: COM calls on interfaces we hold.
+    let outputs = unsafe { enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) }?;
+    for index in 0..unsafe { outputs.GetCount() }? {
+        let Ok(output) = (unsafe { outputs.Item(index) }) else { continue };
+        if friendly_name(&output).is_some_and(|name| name.to_lowercase().contains(&wanted)) {
+            return Ok(output);
         }
     }
-    // SAFETY: as above.
-    Ok(unsafe { enumerator.GetDefaultAudioEndpoint(eRender, eConsole) }?)
+    Err(Error::NoOutput(device_name.to_owned()))
 }
 
 /// A silent shared-mode stream that keeps an output awake. Stops when dropped.
@@ -419,16 +421,13 @@ impl SilentStream {
         let thread = {
             let stop = Arc::clone(&stop);
             let alive = Arc::clone(&alive);
-            std::thread::Builder::new()
-                .name("silent-stream".into())
-                .spawn(move || {
-                    if let Err(error) = run_silence(&device_name, &started_sender, &stop) {
-                        log::warn!("The silent stream stopped: {error}");
-                        let _ = started_sender.send(Err(error));
-                    }
-                    alive.store(false, Ordering::Relaxed);
-                })
-                .map_err(|error| Error::Windows(windows::core::Error::from(error)))?
+            std::thread::Builder::new().name("silent-stream".into()).spawn(move || {
+                if let Err(error) = run_silence(&device_name, &started_sender, &stop) {
+                    log::warn!("The silent stream stopped: {error}");
+                    let _ = started_sender.send(Err(error));
+                }
+                alive.store(false, Ordering::Relaxed);
+            })?
         };
         let stream = Self { stop, alive, thread: Some(thread) };
         match started.recv() {

@@ -55,6 +55,7 @@ mod platform {
     use apd_core::settings::Settings;
     use apd_core::tracker::{DeviceTracker, TrackerEvent};
     use apd_windows::advertisement::AdvertisementWatcher;
+    use apd_windows::audio::SilentStream;
     use apd_windows::devices::{BoundDevice, Lookup};
     use apd_windows::media::MediaController;
     use tauri::{AppHandle, Manager};
@@ -67,6 +68,54 @@ mod platform {
     const RESTART_DELAY: Duration = Duration::from_secs(3);
     /// Wait before looking for the bound device again while Bluetooth is unavailable.
     const LOOKUP_RETRY: Duration = Duration::from_secs(30);
+    /// Wait before opening the silent stream again; the AirPods' output appears a moment after
+    /// they connect.
+    const STREAM_RETRY: Duration = Duration::from_secs(10);
+
+    /// Low audio latency: a silent stream to the bound device while it is connected.
+    #[derive(Default)]
+    struct LowLatency {
+        stream: Option<SilentStream>,
+        retry_at: Option<Instant>,
+        /// Logged once per connection, not every retry.
+        warned: bool,
+    }
+
+    impl LowLatency {
+        /// Opens or closes the stream as `wanted` says. Returns quickly when nothing changes.
+        fn update(&mut self, wanted: bool, device_name: &str, now: Instant) {
+            if self.stream.as_ref().is_some_and(|stream| !stream.is_alive()) {
+                log::info!("The silent stream ended; opening it again later.");
+                self.stream = None;
+                self.retry_at = Some(now + STREAM_RETRY);
+            }
+            if !wanted {
+                if self.stream.take().is_some() {
+                    log::info!("Low audio latency: silent stream closed.");
+                }
+                self.retry_at = None;
+                self.warned = false;
+                return;
+            }
+            if self.stream.is_some() || self.retry_at.is_some_and(|at| now < at) {
+                return;
+            }
+            match SilentStream::start(device_name) {
+                Ok((stream, output)) => {
+                    log::info!("Low audio latency: silent stream open on {output}.");
+                    self.stream = Some(stream);
+                    self.retry_at = None;
+                    self.warned = false;
+                }
+                Err(error) => {
+                    if !std::mem::replace(&mut self.warned, true) {
+                        log::warn!("Low audio latency: cannot open the silent stream yet: {error}");
+                    }
+                    self.retry_at = Some(now + STREAM_RETRY);
+                }
+            }
+        }
+    }
 
     struct Device {
         app: AppHandle,
@@ -81,6 +130,10 @@ mod platform {
         lookup_at: Option<Instant>,
         /// The popup is shown because the case was opened, so closing it hides the popup again.
         popup_for_lid: bool,
+        /// The bound device's classic Bluetooth connection.
+        connected: bool,
+        device_name: String,
+        low_latency: LowLatency,
     }
 
     pub fn run(app: AppHandle, settings: Settings, runtime: Runtime, receiver: Receiver<Message>) {
@@ -101,6 +154,9 @@ mod platform {
             bound: None,
             lookup_at: None,
             popup_for_lid: false,
+            connected: false,
+            device_name: String::new(),
+            low_latency: LowLatency::default(),
         };
         device.start();
 
@@ -140,6 +196,7 @@ mod platform {
                 }
             }
             self.bound = None;
+            self.low_latency.update(false, "", Instant::now());
         }
 
         fn handle(&mut self, message: Message) {
@@ -160,8 +217,10 @@ mod platform {
                 }
                 Message::Connection(connected) => {
                     log::info!("Bound device connected: {connected}");
+                    self.connected = connected;
                     let events = self.tracker.set_connected(connected);
                     self.apply(events);
+                    self.update_low_latency(Instant::now());
                 }
                 Message::Bind(address) => {
                     self.unbind();
@@ -181,6 +240,7 @@ mod platform {
                     let address = self.settings.device_address;
                     self.settings = settings;
                     self.settings.device_address = address;
+                    self.update_low_latency(Instant::now());
                 }
                 Message::Quit => {}
             }
@@ -196,6 +256,12 @@ mod platform {
             }
             let events = self.tracker.tick(now);
             self.apply(events);
+            self.update_low_latency(now);
+        }
+
+        fn update_low_latency(&mut self, now: Instant) {
+            let wanted = self.settings.low_audio_latency && self.connected && !self.device_name.is_empty();
+            self.low_latency.update(wanted, &self.device_name, now);
         }
 
         fn start_watcher(&mut self) {
@@ -242,7 +308,9 @@ mod platform {
                     let description = device.description().clone();
                     log::info!("Bound device found: {} ({:#06x})", description.name, description.product_id);
                     let mut events = self.tracker.bind(description.product_id, &description.name);
-                    events.extend(self.tracker.set_connected(device.is_connected()));
+                    self.connected = device.is_connected();
+                    self.device_name.clone_from(&description.name);
+                    events.extend(self.tracker.set_connected(self.connected));
                     self.bound = Some(device);
                     self.apply(events);
                 }
@@ -263,6 +331,9 @@ mod platform {
 
         fn unbind(&mut self) {
             self.bound = None;
+            self.connected = false;
+            self.device_name.clear();
+            self.update_low_latency(Instant::now());
             self.lookup_at = None;
             let events = self.tracker.unbind();
             self.apply(events);

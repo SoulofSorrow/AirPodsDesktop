@@ -5,9 +5,11 @@ mod battery_icon;
 mod commands;
 mod i18n;
 mod popup;
+mod quick_connect;
 mod runtime;
 mod settings_window;
 mod state;
+mod taskbar;
 mod tray;
 mod update;
 
@@ -30,6 +32,7 @@ pub(crate) fn publish(app: &AppHandle, presentation: Presentation) {
         return;
     }
     state.set_presentation(presentation.clone());
+    state.taskbar.show(&presentation);
     if let Err(error) = app.emit("presentation", presentation) {
         log::warn!("Announcing the presentation failed: {error}");
     }
@@ -37,7 +40,10 @@ pub(crate) fn publish(app: &AppHandle, presentation: Presentation) {
 }
 
 pub(crate) fn quit(app: &AppHandle) {
-    app.state::<AppState>().runtime.send(Message::Quit);
+    let state = app.state::<AppState>();
+    state.runtime.send(Message::Quit);
+    state.quick_connect.send(quick_connect::Message::Quit);
+    state.taskbar.stop();
     app.exit(0);
 }
 
@@ -81,10 +87,13 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let (settings, first_start) = load_settings(&path);
 
     let (runtime, receiver) = Runtime::channel();
-    app.manage(AppState::new(path, settings.clone(), runtime.clone()));
+    let (quick_connect, quick_connect_receiver) = quick_connect::Handle::channel();
+    app.manage(AppState::new(path, settings.clone(), runtime.clone(), quick_connect.clone()));
     tray::create(app)?;
     autostart::sync(app, settings.auto_run);
+    app.state::<AppState>().taskbar.configure(app, settings.taskbar_battery);
     runtime::start(app.clone(), settings.clone(), runtime, receiver);
+    quick_connect::start(app.clone(), settings.clone(), quick_connect, quick_connect_receiver);
     update::schedule(app.clone());
 
     if first_start && settings.device_address == 0 {
@@ -117,6 +126,7 @@ pub fn run() {
             commands::save_settings,
             commands::restore_defaults,
             commands::list_paired_devices,
+            commands::list_audio_devices,
             commands::bind_device,
             commands::unbind_device,
             commands::open_logs,

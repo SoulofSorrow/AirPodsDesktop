@@ -7,7 +7,7 @@ import { api, events } from "../api";
 import BatteryRing from "../components/BatteryRing.vue";
 import DeviceView from "../components/DeviceView.vue";
 import { centredUnder, mediaWidth, RING, type StillLayout } from "../layout";
-import type { BatteryPresentation, Presentation } from "../types";
+import type { BatteryPresentation, Notice, PopupShow, Presentation } from "../types";
 
 const { t } = useI18n();
 
@@ -23,6 +23,8 @@ const leaving = ref(false);
 const hovered = ref(false);
 const lidOpen = ref(false);
 const still = ref<StillLayout | null>(null);
+/** A quick connect message; cleared when the popup closes or opens for the batteries. */
+const notice = ref<Notice | null>(null);
 let hideTimer: number | undefined;
 let leaveTimer: number | undefined;
 const unlisten: (() => void)[] = [];
@@ -97,7 +99,11 @@ function armTimer(): void {
   hideTimer = window.setTimeout(hide, lidOpen.value ? LID_HOLD_MS : AUTO_HIDE_MS);
 }
 
-function show(): void {
+function show(request?: PopupShow): void {
+  // Opened for the batteries, e.g. after quick connect succeeded: an older message is stale.
+  if (request?.activate) {
+    notice.value = null;
+  }
   // A show during the slide-out cancels hiding the window.
   window.clearTimeout(leaveTimer);
   leaving.value = false;
@@ -114,6 +120,7 @@ function hide(): void {
   leaveTimer = window.setTimeout(() => {
     visible.value = false;
     leaving.value = false;
+    notice.value = null;
     api.hidePopup().catch((error: unknown) => console.error("hide_popup failed", error));
   }, SLIDE_OUT_MS);
 }
@@ -141,6 +148,10 @@ onMounted(async () => {
     await events.presentation(apply),
     await events.popupShow(show),
     await events.popupHide(hide),
+    await events.notice((next) => {
+      notice.value = next;
+      armTimer();
+    }),
   );
   apply(await api.presentation());
   window.addEventListener("keydown", (event) => event.key === "Escape" && hide());
@@ -192,6 +203,13 @@ onBeforeUnmount(() => {
         :style="{ left: `${ring.left}px` }"
       />
     </TransitionGroup>
+
+    <Transition name="fade">
+      <p v-if="notice" class="notice" :class="{ warning: notice.warning }" role="status">
+        <span v-if="notice.busy" class="spinner" aria-hidden="true" />
+        {{ notice.text }}
+      </p>
+    </Transition>
 
     <button v-if="presentation.showBindButton" class="bind" type="button" @click="api.openSettings('device')">
       {{ t("popup.bind") }}
@@ -267,6 +285,41 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 227px;
   transition: left 0.3s ease;
+}
+.notice {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--close-background);
+  color: var(--main-text);
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+}
+.notice.warning {
+  color: var(--battery-alarm);
+}
+.spinner {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .bind {
   position: absolute;

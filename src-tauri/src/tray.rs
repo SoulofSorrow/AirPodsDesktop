@@ -50,6 +50,16 @@ fn on_menu(app: &AppHandle, id: &str) {
     }
 }
 
+/// With quick connect on, a click connects the device; its outcome opens the popup.
+fn on_click(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if state.settings().quick_connect {
+        state.quick_connect.send(crate::quick_connect::Message::Click);
+    } else {
+        popup::toggle(app);
+    }
+}
+
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id(ID)
         .icon(base_icon()?)
@@ -59,7 +69,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                popup::toggle(tray.app_handle());
+                on_click(tray.app_handle());
             }
         })
         .build(app)?;

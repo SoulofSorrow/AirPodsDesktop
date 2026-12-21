@@ -20,6 +20,10 @@ pub use windows::core::Error as WinError;
 pub enum Error {
     #[error("Windows API call failed: {0}")]
     Windows(#[from] WinError),
+    #[error("no audio output is named after {0}")]
+    NoOutput(String),
+    #[error("cannot start a thread: {0}")]
+    Thread(#[from] std::io::Error),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

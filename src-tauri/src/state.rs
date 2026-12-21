@@ -9,7 +9,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use crate::runtime::Runtime;
-use crate::tray;
+use crate::taskbar::Taskbar;
+use crate::{quick_connect, tray};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,6 +27,8 @@ pub struct AppState {
     presentation: Mutex<Presentation>,
     update: Mutex<Option<UpdateInfo>>,
     pub runtime: Runtime,
+    pub quick_connect: quick_connect::Handle,
+    pub taskbar: Taskbar,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -33,13 +36,20 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl AppState {
-    pub fn new(settings_path: PathBuf, settings: Settings, runtime: Runtime) -> Self {
+    pub fn new(
+        settings_path: PathBuf,
+        settings: Settings,
+        runtime: Runtime,
+        quick_connect: quick_connect::Handle,
+    ) -> Self {
         Self {
             settings_path,
             settings: Mutex::new(settings),
             presentation: Mutex::new(Presentation::default()),
             update: Mutex::new(None),
             runtime,
+            quick_connect,
+            taskbar: Taskbar::default(),
         }
     }
 

@@ -42,6 +42,7 @@ export interface Presentation {
 
 export type AppearanceMode = "system" | "light" | "dark";
 export type TrayIconBattery = "disable" | "whenLowBattery" | "always";
+export type TaskbarBattery = "disable" | "text" | "icon";
 
 export interface Settings {
   languageLocale: string;
@@ -54,6 +55,27 @@ export interface Settings {
   trayIconBattery: TrayIconBattery;
   skippedVersion: string;
   includePrereleases: boolean;
+  quickConnect: boolean;
+  audioAutoConnect: boolean;
+  /** Container id `{GUID}` of the device quick connect reconnects. */
+  quickConnectDevice: string;
+  lowAudioLatency: boolean;
+  taskbarBattery: TaskbarBattery;
+}
+
+/** A paired Bluetooth device with an audio endpoint. */
+export interface AudioDevice {
+  id: string;
+  name: string;
+  connected: boolean;
+}
+
+/** A quick connect message shown in the popup. */
+export interface Notice {
+  text: string;
+  warning: boolean;
+  /** Work is under way; the outcome replaces the notice. */
+  busy: boolean;
 }
 
 export interface PairedDevice {

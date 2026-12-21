@@ -6,7 +6,7 @@ import { useI18n } from "vue-i18n";
 import { api, events } from "../api";
 import { nativeName, setLocale } from "../i18n";
 import { setAppearance } from "../theme";
-import type { AppInfo, PairedDevice, Settings, UpdateInfo } from "../types";
+import type { AppInfo, AudioDevice, PairedDevice, Settings, UpdateInfo } from "../types";
 
 const { t } = useI18n();
 
@@ -14,6 +14,7 @@ const settings = ref<Settings | null>(null);
 const info = ref<AppInfo | null>(null);
 const devices = ref<PairedDevice[]>([]);
 const loadingDevices = ref(false);
+const audioDevices = ref<AudioDevice[]>([]);
 const update = ref<UpdateInfo | null>(null);
 const error = ref<string | null>(null);
 const section = ref("general");
@@ -69,6 +70,17 @@ async function refreshDevices(): Promise<void> {
   loadingDevices.value = false;
 }
 
+async function refreshAudioDevices(): Promise<void> {
+  audioDevices.value = (await run(api.audioDevices)) ?? [];
+}
+
+/** The saved quick connect device stays selectable while it is out of range. */
+const savedDeviceMissing = computed(
+  () =>
+    !!settings.value?.quickConnectDevice &&
+    !audioDevices.value.some((device) => device.id.toLowerCase() === settings.value?.quickConnectDevice.toLowerCase()),
+);
+
 async function bind(device: PairedDevice): Promise<void> {
   await adopt(await run(() => api.bind(device.address)));
 }
@@ -102,6 +114,8 @@ function show(name: string): void {
   section.value = sections.includes(name as (typeof sections)[number]) ? name : "general";
   if (section.value === "device") {
     void refreshDevices();
+  } else if (section.value === "features") {
+    void refreshAudioDevices();
   }
 }
 
@@ -184,6 +198,17 @@ onBeforeUnmount(() => unlisten.forEach((stop) => stop()));
               <option value="always">{{ t("settings.trayBatteryAlways") }}</option>
             </select>
           </label>
+          <label class="row">
+            <span>{{ t("settings.taskbarBattery") }}</span>
+            <select
+              :value="settings.taskbarBattery"
+              @change="change('taskbarBattery', ($event.target as HTMLSelectElement).value as Settings['taskbarBattery'])"
+            >
+              <option value="disable">{{ t("settings.trayBatteryDisable") }}</option>
+              <option value="text">{{ t("settings.taskbarBatteryText") }}</option>
+              <option value="icon">{{ t("settings.taskbarBatteryIcon") }}</option>
+            </select>
+          </label>
         </div>
       </section>
 
@@ -223,6 +248,63 @@ onBeforeUnmount(() => unlisten.forEach((stop) => stop()));
               step="1"
               :value="settings.rssiMin"
               @change="change('rssiMin', Number(($event.target as HTMLInputElement).value))"
+            />
+          </label>
+          <label class="row">
+            <span>
+              {{ t("settings.lowLatency") }}
+              <small>{{ t("settings.lowLatencyDescription") }}</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              :checked="settings.lowAudioLatency"
+              @change="change('lowAudioLatency', !settings.lowAudioLatency)"
+            />
+          </label>
+        </div>
+
+        <h2>{{ t("quickConnect.title") }}</h2>
+        <div class="group">
+          <label class="row">
+            <span>
+              {{ t("settings.quickConnect") }}
+              <small>{{ t("settings.quickConnectDescription") }}</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              :checked="settings.quickConnect"
+              @change="change('quickConnect', !settings.quickConnect)"
+            />
+          </label>
+          <label class="row">
+            <span>
+              {{ t("settings.quickConnectDevice") }}
+              <small>{{ t("settings.quickConnectDeviceDescription") }}</small>
+            </span>
+            <select
+              class="wide"
+              :value="settings.quickConnectDevice"
+              @change="change('quickConnectDevice', ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">-</option>
+              <option v-if="savedDeviceMissing" :value="settings.quickConnectDevice">
+                {{ t("settings.savedDeviceUnavailable") }}
+              </option>
+              <option v-for="device in audioDevices" :key="device.id" :value="device.id">{{ device.name }}</option>
+            </select>
+          </label>
+          <label class="row">
+            <span>
+              {{ t("settings.audioAutoConnect") }}
+              <small>{{ t("settings.audioAutoConnectDescription") }}</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              :checked="settings.audioAutoConnect"
+              @change="change('audioAutoConnect', !settings.audioAutoConnect)"
             />
           </label>
         </div>
@@ -412,6 +494,10 @@ button.primary {
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
+}
+select.wide {
+  flex: none;
+  width: 220px;
 }
 input[type="checkbox"] {
   width: 18px;

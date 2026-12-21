@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppInfo, PairedDevice, PopupShow, Presentation, Settings, UpdateInfo } from "./types";
+import type { AppInfo, AudioDevice, Notice, PairedDevice, PopupShow, Presentation, Settings, UpdateInfo } from "./types";
 
 export const api = {
   presentation: (): Promise<Presentation> => invoke("get_presentation"),
@@ -10,6 +10,7 @@ export const api = {
   saveSettings: (settings: Settings): Promise<Settings> => invoke("save_settings", { settings }),
   restoreDefaults: (): Promise<Settings> => invoke("restore_defaults"),
   pairedDevices: (): Promise<PairedDevice[]> => invoke("list_paired_devices"),
+  audioDevices: (): Promise<AudioDevice[]> => invoke("list_audio_devices"),
   bind: (address: number): Promise<Settings> => invoke("bind_device", { address }),
   unbind: (): Promise<Settings> => invoke("unbind_device"),
   openLogs: (): Promise<void> => invoke("open_logs"),
@@ -25,6 +26,8 @@ export const events = {
   popupShow: (handler: (show: PopupShow) => void): Promise<UnlistenFn> =>
     listen<PopupShow>("popup-show", (event) => handler(event.payload)),
   popupHide: (handler: () => void): Promise<UnlistenFn> => listen("popup-hide", () => handler()),
+  notice: (handler: (notice: Notice) => void): Promise<UnlistenFn> =>
+    listen<Notice>("notice", (event) => handler(event.payload)),
   settingsChanged: (handler: (settings: Settings) => void): Promise<UnlistenFn> =>
     listen<Settings>("settings-changed", (event) => handler(event.payload)),
   settingsSection: (handler: (section: string) => void): Promise<UnlistenFn> =>

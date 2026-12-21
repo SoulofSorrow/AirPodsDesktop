@@ -2,9 +2,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { i18n } from "../i18n";
-import type { PopupShow, Presentation } from "../types";
+import type { Notice, PopupShow, Presentation } from "../types";
 
-const handlers: { show?: (show: PopupShow) => void; hide?: () => void } = {};
+const handlers: { show?: (show: PopupShow) => void; hide?: () => void; notice?: (notice: Notice) => void } = {};
 const hidePopup = vi.fn(async () => undefined);
 
 const presentation: Presentation = {
@@ -29,6 +29,10 @@ vi.mock("../api", () => ({
     },
     popupHide: async (handler: () => void) => {
       handlers.hide = handler;
+      return () => undefined;
+    },
+    notice: async (handler: (notice: Notice) => void) => {
+      handlers.notice = handler;
       return () => undefined;
     },
   },
@@ -79,5 +83,22 @@ describe("Popup", () => {
     await popup.find(".sheet").trigger("mouseleave");
     vi.advanceTimersByTime(10_250);
     expect(hidePopup).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows quick connect notices until the batteries are shown", async () => {
+    const popup = await mounted();
+    handlers.show?.({ activate: false });
+    handlers.notice?.({ text: "Connecting to AirPods...", warning: false, busy: true });
+    await flushPromises();
+    expect(popup.find(".notice").text()).toBe("Connecting to AirPods...");
+    expect(popup.find(".spinner").exists()).toBe(true);
+    handlers.notice?.({ text: "Connection to AirPods timed out.", warning: true, busy: false });
+    await flushPromises();
+    expect(popup.find(".notice").classes()).toContain("warning");
+    handlers.show?.({ activate: true });
+    await flushPromises();
+    vi.advanceTimersByTime(300);
+    await flushPromises();
+    expect(popup.find(".notice").exists()).toBe(false);
   });
 });
