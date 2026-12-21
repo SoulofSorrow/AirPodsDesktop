@@ -10,6 +10,7 @@ Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20
 ### Fixed
 
 - The settings window no longer stays white when opened from the popup or the tray menu.
+- A tray click opens the popup reliably after it was dismissed by clicking elsewhere.
 
 ### Changed
 
