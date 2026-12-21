@@ -35,6 +35,8 @@ in Rust mit [Tauri](https://tauri.app) und einer Vue-Oberfläche.
   kann pausiert bleiben.
 * Eine Windows-Benachrichtigung, wenn ein AirPod oder das Ladecase fast leer ist.
 * Wechsel zwischen mehreren AirPods über das Menü im Infobereich.
+* Tastenkürzel, Umschalten des Tons auf die AirPods beim Verbinden, stummes Mikrofon, solange sie
+  nicht getragen werden, und ein Akkudiagramm mit geschätzter Restlaufzeit.
 * Schnellverbindung: Ein Klick auf das Symbol im Infobereich oder der Start der Wiedergabe verbindet
   deine Bluetooth-Kopfhörer.
 * Akkustand in der Taskleiste, als Text oder als Balken.

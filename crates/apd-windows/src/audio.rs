@@ -18,8 +18,9 @@ use windows::Devices::Enumeration::DeviceInformation;
 use windows::Foundation::IReference;
 use windows::Win32::Devices::FunctionDiscovery::{PKEY_Device_ContainerId, PKEY_Device_FriendlyName};
 use windows::Win32::Foundation::PROPERTYKEY;
+use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{
-    eAll, eConsole, eRender, AudioSessionStateActive, EDataFlow, ERole, IAudioClient, IAudioRenderClient,
+    eAll, eCapture, eConsole, eRender, AudioSessionStateActive, EDataFlow, ERole, IAudioClient, IAudioRenderClient,
     IAudioSessionControl2, IAudioSessionManager2, IConnector, IDeviceTopology, IMMDevice, IMMDeviceEnumerator,
     IMMNotificationClient, IMMNotificationClient_Impl, IPart, MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_SILENT,
     AUDCLNT_SHAREMODE_SHARED, DEVICE_STATE, DEVICE_STATEMASK_ALL, DEVICE_STATE_ACTIVE,
@@ -453,4 +454,130 @@ impl Drop for SilentStream {
             }
         }
     }
+}
+
+// --- Default output and microphone ---------------------------------------------------------------
+
+mod policy {
+    //! Names as in the Windows headers, like the rest of windows-rs.
+    #![allow(non_snake_case)]
+
+    use windows::core::{GUID, HSTRING, PCWSTR};
+    use windows::Win32::Foundation::PROPERTYKEY;
+    use windows::Win32::Media::Audio::{eCommunications, eConsole, eMultimedia, ERole};
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
+
+    /// The undocumented interface the Windows sound settings use to change the default device. Stable
+    /// since Windows 7; only `SetDefaultEndpoint` is called, the other entries keep the vtable order.
+    #[windows_core::interface("f8679f50-850a-41cf-9c72-430f290290c8")]
+    pub unsafe trait IPolicyConfig: windows_core::IUnknown {
+        fn GetMixFormat(&self, device: PCWSTR, format: *mut *mut std::ffi::c_void) -> windows_core::HRESULT;
+        fn GetDeviceFormat(
+            &self,
+            device: PCWSTR,
+            default: i32,
+            format: *mut *mut std::ffi::c_void,
+        ) -> windows_core::HRESULT;
+        fn ResetDeviceFormat(&self, device: PCWSTR) -> windows_core::HRESULT;
+        fn SetDeviceFormat(
+            &self,
+            device: PCWSTR,
+            endpoint_format: *mut std::ffi::c_void,
+            mix_format: *mut std::ffi::c_void,
+        ) -> windows_core::HRESULT;
+        fn GetProcessingPeriod(
+            &self,
+            device: PCWSTR,
+            default: i32,
+            period: *mut i64,
+            minimum: *mut i64,
+        ) -> windows_core::HRESULT;
+        fn SetProcessingPeriod(&self, device: PCWSTR, period: *mut i64) -> windows_core::HRESULT;
+        fn GetShareMode(&self, device: PCWSTR, mode: *mut std::ffi::c_void) -> windows_core::HRESULT;
+        fn SetShareMode(&self, device: PCWSTR, mode: *mut std::ffi::c_void) -> windows_core::HRESULT;
+        fn GetPropertyValue(
+            &self,
+            device: PCWSTR,
+            key: *const PROPERTYKEY,
+            value: *mut std::ffi::c_void,
+        ) -> windows_core::HRESULT;
+        fn SetPropertyValue(
+            &self,
+            device: PCWSTR,
+            key: *const PROPERTYKEY,
+            value: *mut std::ffi::c_void,
+        ) -> windows_core::HRESULT;
+        fn SetDefaultEndpoint(&self, device: PCWSTR, role: ERole) -> windows_core::HRESULT;
+        fn SetEndpointVisibility(&self, device: PCWSTR, visible: i32) -> windows_core::HRESULT;
+    }
+
+    const CLSID_POLICY_CONFIG_CLIENT: GUID = GUID::from_u128(0x870a_f99c_171d_4f9e_af0d_e63d_f40c_2bc9);
+
+    pub fn set_default(id: &str) -> windows::core::Result<()> {
+        // SAFETY: activation of a system class; the id outlives the calls.
+        unsafe {
+            let policy: IPolicyConfig = CoCreateInstance(&CLSID_POLICY_CONFIG_CLIENT, None, CLSCTX_ALL)?;
+            let id = HSTRING::from(id);
+            for role in [eConsole, eMultimedia, eCommunications] {
+                policy.SetDefaultEndpoint(PCWSTR(id.as_ptr()), role).ok()?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Id of the current default output.
+pub fn default_output() -> Result<String> {
+    let enumerator = enumerator()?;
+    // SAFETY: COM call on an interface we hold.
+    let device = unsafe { enumerator.GetDefaultAudioEndpoint(eRender, eConsole) }?;
+    device_id(&device)
+}
+
+/// Id of the active output whose name contains `device_name`.
+pub fn output_named(device_name: &str) -> Result<String> {
+    if device_name.is_empty() {
+        return Err(Error::NoOutput(String::new()));
+    }
+    device_id(&output_for(&enumerator()?, device_name)?)
+}
+
+/// Whether the output still exists and is active, e.g. before switching back to it.
+#[must_use]
+pub fn output_active(id: &str) -> bool {
+    let Ok(enumerator) = enumerator() else { return false };
+    let id = HSTRING::from(id);
+    // SAFETY: COM calls on interfaces we hold; the id outlives the call.
+    unsafe { enumerator.GetDevice(PCWSTR(id.as_ptr())).and_then(|device| device.GetState()) }
+        .is_ok_and(|state| state == DEVICE_STATE_ACTIVE)
+}
+
+/// Makes the output the default for media, games and calls, as the sound settings do.
+pub fn set_default_output(id: &str) -> Result<()> {
+    Ok(policy::set_default(id)?)
+}
+
+/// Mutes or unmutes the active microphone whose name contains `device_name`. Returns whether it
+/// was muted before, so the caller only undoes what it did.
+pub fn set_microphone_mute(device_name: &str, mute: bool) -> Result<bool> {
+    let wanted = device_name.to_lowercase();
+    if wanted.is_empty() {
+        return Err(Error::NoOutput(String::new()));
+    }
+    let enumerator = enumerator()?;
+    // SAFETY: COM calls on interfaces we hold.
+    unsafe {
+        let inputs = enumerator.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE)?;
+        for index in 0..inputs.GetCount()? {
+            let Ok(input) = inputs.Item(index) else { continue };
+            if !friendly_name(&input).is_some_and(|name| name.to_lowercase().contains(&wanted)) {
+                continue;
+            }
+            let volume: IAudioEndpointVolume = input.Activate(CLSCTX_ALL, None)?;
+            let was_muted = volume.GetMute()?.as_bool();
+            volume.SetMute(mute, std::ptr::null())?;
+            return Ok(was_muted);
+        }
+    }
+    Err(Error::NoOutput(device_name.to_owned()))
 }

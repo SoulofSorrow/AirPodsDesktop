@@ -92,5 +92,19 @@
   "settings.knownDevicesDescription": "AirPods you bound before. Switch between them here or in the tray menu.",
   "settings.switchDevice": "Switch",
   "settings.forgetDevice": "Forget",
-  "settings.currentDevice": "In use"
+  "settings.currentDevice": "In use",
+  "settings.shortcuts": "Keyboard shortcuts",
+  "settings.shortcutHint": "Click a field and press the keys, e.g. Ctrl+Alt+A. Backspace removes the shortcut, Esc keeps it.",
+  "settings.shortcutPopup": "Show the battery",
+  "settings.shortcutConnect": "Quick connect",
+  "settings.shortcutNone": "None",
+  "settings.autoSwitchOutput": "Switch audio to the AirPods when they connect",
+  "settings.autoSwitchOutputDescription": "Makes the AirPods the Windows default output while they are connected and switches back to the previous device afterwards.",
+  "settings.muteMic": "Mute the microphone while the AirPods are off",
+  "settings.muteMicDescription": "Mutes the AirPods' microphone when you take them off and unmutes it when you put them on again, following the ear detection mode.",
+  "settings.battery": "Battery",
+  "settings.batteryHistory": "Last 24 hours",
+  "settings.batteryEmpty": "No data yet. Levels are recorded while the AirPods are connected and the app runs.",
+  "settings.batteryLeft": "Time left: about {0}",
+  "settings.batteryNoEstimate": "No estimate yet: the AirPods need to be in use for a while."
 }

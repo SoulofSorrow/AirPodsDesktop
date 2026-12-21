@@ -96,6 +96,24 @@ Every published presentation goes through `LowBatteryAlert`: a part at 20% or le
 charging warns once (`notify::low_battery`, a Windows notification through
 `tauri-plugin-notification`) and re-arms when it charges or rises above 25%.
 
+## Shortcuts, default output, microphone, battery history
+
+- `shortcuts.rs` registers `shortcutPopup` and `shortcutConnect` with `tauri-plugin-global-shortcut`.
+  `save_settings` registers new shortcuts before saving; if another app owns one, the old set is
+  restored and the error is shown. `apd_core::shortcut::normalize` stores them as
+  `Ctrl+Alt+Shift+Super+Key`. The connect shortcut uses `QuickConnect::request_by_shortcut`, which
+  works without the tray option.
+- `OutputSwitch` (device thread): with `autoSwitchOutput`, once the AirPods are connected it looks
+  for the output named after them every 2 s (at most 15 times), remembers the default output and
+  makes the AirPods the default for all roles (`audio::set_default_output`, the policy config
+  interface the sound settings use). On disconnect it switches back, unless the user picked
+  another device meanwhile or the previous one is gone.
+- `muteMicWhenRemoved`: `TrackerEvent::Wearing(false)` mutes the input named after the AirPods
+  (`audio::set_microphone_mute`); wearing them again unmutes it, but only if the app muted it.
+- `BatteryHistory` in `AppState`: one sample a minute from the device thread's tick, 24 hours,
+  in memory only; `get_battery_history` returns it with `minutes_left` (linear over the last hour
+  of discharge of the emptier pod). Settings > Battery draws it.
+
 ## Known AirPods
 
 `Settings::bind` puts the bound AirPods first in `knownDevices` (at most eight). The device thread

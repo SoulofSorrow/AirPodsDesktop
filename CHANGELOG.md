@@ -8,6 +8,7 @@ Changes up to v0.7.0 are described in the
 Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20-rust-tauri-rewrite.md),
 [docs/changes/2026-12-21-remaining-features.md](docs/changes/2026-12-21-remaining-features.md),
 [docs/changes/2026-12-21-proposed-features.md](docs/changes/2026-12-21-proposed-features.md),
+[docs/changes/2026-12-21-more-features.md](docs/changes/2026-12-21-more-features.md),
 [docs/changes/2026-12-21-ear-detection-logging.md](docs/changes/2026-12-21-ear-detection-logging.md),
 [docs/changes/2026-12-21-ear-detection-settle.md](docs/changes/2026-12-21-ear-detection-settle.md)
 
@@ -21,6 +22,10 @@ Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20
 - A Windows notification once when an AirPod or the case drops to 20% or less.
 - Switching between up to eight known AirPods in the settings and the tray menu.
 - The supported devices in the README.
+- Global keyboard shortcuts for the battery popup and quick connect.
+- Switching the Windows default output to the AirPods while they are connected, and back.
+- Muting the AirPods' microphone while they are off.
+- A battery chart of the last 24 hours with the estimated time left.
 
 ### Fixed
 

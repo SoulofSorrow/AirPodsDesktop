@@ -92,5 +92,19 @@
   "settings.knownDevicesDescription": "Früher gekoppelte AirPods. Wechsle hier oder im Menü des Infobereichs zwischen ihnen.",
   "settings.switchDevice": "Wechseln",
   "settings.forgetDevice": "Vergessen",
-  "settings.currentDevice": "In Verwendung"
+  "settings.currentDevice": "In Verwendung",
+  "settings.shortcuts": "Tastenkürzel",
+  "settings.shortcutHint": "Feld anklicken und die Tasten drücken, z. B. Strg+Alt+A. Rücktaste entfernt das Kürzel, Esc behält es.",
+  "settings.shortcutPopup": "Akkustand anzeigen",
+  "settings.shortcutConnect": "Schnellverbindung",
+  "settings.shortcutNone": "Keins",
+  "settings.autoSwitchOutput": "Audio beim Verbinden auf die AirPods umschalten",
+  "settings.autoSwitchOutputDescription": "Macht die AirPods zur Windows-Standardausgabe, solange sie verbunden sind, und schaltet danach auf das vorherige Gerät zurück.",
+  "settings.muteMic": "Mikrofon stummschalten, solange die AirPods nicht getragen werden",
+  "settings.muteMicDescription": "Schaltet das Mikrofon der AirPods stumm, wenn du sie abnimmst, und wieder an, wenn du sie aufsetzt. Richtet sich nach dem Modus der Ohrerkennung.",
+  "settings.battery": "Akku",
+  "settings.batteryHistory": "Letzte 24 Stunden",
+  "settings.batteryEmpty": "Noch keine Daten. Die Werte werden aufgezeichnet, solange die AirPods verbunden sind und die App läuft.",
+  "settings.batteryLeft": "Restlaufzeit: etwa {0}",
+  "settings.batteryNoEstimate": "Noch keine Schätzung: Die AirPods müssen dafür eine Weile in Benutzung sein."
 }

@@ -161,6 +161,15 @@ impl QuickConnect {
         self.request_from(false, now)
     }
 
+    /// A keyboard shortcut: connects even when tray clicks do not, because the user set the
+    /// shortcut for exactly this.
+    pub fn request_by_shortcut(&mut self, now: Instant) -> Vec<Action> {
+        let enabled = std::mem::replace(&mut self.enabled, true);
+        let actions = self.request_from(false, now);
+        self.enabled = enabled;
+        actions
+    }
+
     fn request_from(&mut self, automatic: bool, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         if !automatic && self.is_busy() {
