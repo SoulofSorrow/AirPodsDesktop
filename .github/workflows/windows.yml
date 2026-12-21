@@ -11,6 +11,7 @@ on:
     branches:
       - main
       - rust-rewrite
+      - 'feat/**'
   workflow_dispatch:
 
 permissions:
