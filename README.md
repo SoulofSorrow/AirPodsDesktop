@@ -34,6 +34,8 @@ with [Tauri](https://tauri.app) and a Vue frontend.
   with a single AirPod when you prefer. Playback paused long ago can stay paused.
 * A Windows notification when an AirPod or the case runs low.
 * Switch between several AirPods from the tray menu.
+* Keyboard shortcuts, switching audio to the AirPods when they connect, muting their microphone
+  while they are off, and a battery chart with the estimated time left.
 * Quick Connect: a tray click, or audio starting to play, reconnects your Bluetooth headphones.
 * Battery in the taskbar, as text or as bars.
 * Low audio latency: keeps the AirPods' output awake so short sounds are not cut off.
