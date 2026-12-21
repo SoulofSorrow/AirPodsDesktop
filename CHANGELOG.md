@@ -5,7 +5,14 @@ Changes up to v0.7.0 are described in the
 
 ## [Unreleased]
 
-Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20-rust-tauri-rewrite.md)
+Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20-rust-tauri-rewrite.md),
+[docs/changes/2026-12-21-remaining-features.md](docs/changes/2026-12-21-remaining-features.md)
+
+### Added
+
+- Quick Connect, automatic connection on playback, low audio latency and the battery in the taskbar,
+  as in version 0.7. Their settings are taken over from 0.7. Quick connect messages appear in the
+  battery popup.
 
 ### Changed
 
@@ -19,8 +26,6 @@ Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20
 
 ### Removed
 
-- Quick Connect, the taskbar battery and the low audio latency mode are not part of this release
-  yet.
 - Automatic installation of updates: the app shows new versions and opens their release page.
 - The Simplified and Traditional Chinese READMEs; the app translations stay.
 

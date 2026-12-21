@@ -4,8 +4,8 @@
 
 | Path | Role | Depends on |
 | --- | --- | --- |
-| `crates/apd-core` | Parses Apple proximity pairing advertisements, merges the two pods into one state (`StateManager`), tracks lid and ear transitions (`DeviceTracker`), turns state into what the popup shows (`ViewModel`, `Presentation`), settings JSON, update selection. No I/O apart from the settings file. | serde, thiserror, log |
-| `crates/apd-windows` | `AdvertisementWatcher` (BLE), `BoundDevice` and `supported_paired_devices` (classic Bluetooth), `MediaController` (media sessions), `legacy::read` (registry of version 0.7), `window::show_without_activation`. Empty on other targets. | apd-core, windows-rs, winreg |
+| `crates/apd-core` | Parses Apple proximity pairing advertisements, merges the two pods into one state (`StateManager`), tracks lid and ear transitions (`DeviceTracker`), turns state into what the popup shows (`ViewModel`, `Presentation`), the quick connect state machine and playback debouncing (`quick_connect`), taskbar geometry (`taskbar`), settings JSON, update selection. No I/O apart from the settings file. | serde, thiserror, log |
+| `crates/apd-windows` | `AdvertisementWatcher` (BLE), `BoundDevice` and `supported_paired_devices` (classic Bluetooth), `MediaController` (media sessions), `audio` (Bluetooth audio endpoints, `Reconnector`, `other_apps_playing`, `SilentStream`), `taskbar::TaskbarDisplay`, `legacy::read` (registry of version 0.7), `window::show_without_activation`. Empty on other targets. | apd-core, windows-rs, winreg |
 | `src-tauri` | The app (`airpods-desktop`). | both crates, Tauri and plugins, ureq |
 | `src` | Vue frontend; two pages: `popup.html` and `settings.html`. | Vue, vue-i18n, @tauri-apps/api |
 
@@ -16,6 +16,11 @@
 | Main (Tauri event loop) | Windows, tray, menus | Tauri commands and events |
 | `device` (`src-tauri/src/runtime.rs`) | `AdvertisementWatcher`, `BoundDevice`, `DeviceTracker`, `ViewModel`, `MediaController` | `runtime::Message` over an `mpsc` channel |
 | `update` (`src-tauri/src/update.rs`) | Nothing | Checks GitHub 10 s after start, then every 24 h |
+| `quick-connect` (`src-tauri/src/quick_connect.rs`) | `QuickConnect`, `Reconnector`, playback monitor | `quick_connect::Message` over an `mpsc` channel |
+| `reconnect` (one per request) | Nothing | Lists audio devices and sends the reconnect request; the driver decides when it returns |
+| `playback` | `PlaybackDebouncer` | Samples the audio sessions every 250 ms while automatic connection is on |
+| `silent-stream` | `IAudioClient` | Refills a silent buffer every 50 ms while low audio latency is on and the bound device is connected |
+| `taskbar` | The taskbar window and its message loop | Posts `WM_APP + 1` to redraw; recreated after an Explorer restart |
 
 Windows callbacks (advertisement received, watcher stopped, connection changed) only send a
 `Message` to the device thread, so all device state has one owner and no locks. The device thread
@@ -51,6 +56,34 @@ Commands are in `src-tauri/src/commands.rs`, their TypeScript side in `src/api.t
 
 `save_settings` never changes `deviceAddress`; only `bind_device` and `unbind_device` do, and they
 tell the device thread.
+
+## Quick Connect
+
+1. Tray click with `quickConnect` on, or playback starting with `audioAutoConnect` on, gives
+   `QuickConnect` an event; it answers with `Action`s.
+2. `Action::Start` runs on a `reconnect` thread: `audio::audio_devices` (paired Bluetooth devices
+   joined with their audio endpoints by container id), then `Reconnector::request`, which sends
+   `KSPROPERTY_ONESHOT_RECONNECT` of `KSPROPSETID_BtAudio` to every endpoint of the device.
+3. `Reconnector` registers an `IMMNotificationClient`; an endpoint of the requested device becoming
+   active completes the request. After 10 s it times out.
+4. `Action::Notify`: connected devices open the battery popup; every other outcome shows a notice
+   in the popup (`notice` event) without taking the focus.
+
+A failed automatic attempt waits 30 s and for playback to start again, so a missing device is not
+asked over and over.
+
+## Low audio latency
+
+While `lowAudioLatency` is on and the bound device has a classic connection, the device thread keeps
+a `SilentStream` open on the active output whose name contains the device name. Without such an
+output it retries every 10 s; it never falls back to another output.
+
+## Taskbar battery
+
+`taskbarBattery` (`text` or `icon`) starts a `TaskbarDisplay`: a layered child window of the
+taskbar's `ReBarWindow32`, drawn with GDI text and premultiplied pixels and handed to
+`UpdateLayeredWindow`. Before Windows 11 it shrinks `MSTaskSwWClass` to make room and restores it
+when hidden or closed. Left click toggles the popup, right click opens the settings.
 
 ## Settings
 
