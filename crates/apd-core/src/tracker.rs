@@ -5,7 +5,7 @@ use std::time::Instant;
 use crate::advertisement::{resolve_display_name, Advertisement, RawAdvertisement, State};
 use crate::model::Model;
 use crate::state_manager::{Intervals, StateManager};
-use crate::trackers::{EarDetectionTracker, Lid, LidTracker};
+use crate::trackers::{EarDetectionMode, EarDetectionTracker, Lid, LidTracker};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrackerEvent {
@@ -15,8 +15,9 @@ pub enum TrackerEvent {
     Disconnected,
     /// The case lid opened (`true`) or closed (`false`).
     LidToggled(bool),
-    /// Both pods went into the ears (`true`) or at least one came out (`false`).
-    BothInEar(bool),
+    /// The user put the AirPods on (`true`) or took them off (`false`), as the ear detection
+    /// mode defines it.
+    Wearing(bool),
 }
 
 /// Everything known about the bound device, independent of how advertisements arrive.
@@ -55,6 +56,10 @@ impl DeviceTracker {
 
     pub fn set_rssi_min(&mut self, rssi_min: i16) {
         self.state_manager.set_rssi_min(rssi_min);
+    }
+
+    pub fn set_ear_detection_mode(&mut self, mode: EarDetectionMode) {
+        self.ear_detection.set_mode(mode);
     }
 
     /// Binds a device. `product_id` is its classic Bluetooth product id, `name` its Bluetooth name.
@@ -122,8 +127,8 @@ impl DeviceTracker {
         }
         // Compared against the tracker rather than the old state: the state is dropped when the
         // device is lost, and the next update would otherwise start without a baseline.
-        if let Some(both_in_ear) = self.ear_detection.update(&update.new_state) {
-            events.push(TrackerEvent::BothInEar(both_in_ear));
+        if let Some(wearing) = self.ear_detection.update(&update.new_state) {
+            events.push(TrackerEvent::Wearing(wearing));
         }
         events
     }

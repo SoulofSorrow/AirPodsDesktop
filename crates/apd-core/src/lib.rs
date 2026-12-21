@@ -7,6 +7,7 @@
 //! the resulting events.
 
 pub mod advertisement;
+pub mod battery_alert;
 pub mod model;
 pub mod presentation;
 pub mod protocol;

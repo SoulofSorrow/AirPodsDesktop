@@ -2,7 +2,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use apd_core::trackers::{EarDetectionTracker, Lid, LidTracker};
+use apd_core::trackers::{EarDetectionMode, EarDetectionTracker, Lid, LidTracker, ResumeWindow};
 use apd_core::{DeviceTracker, Intervals, Side, State, TrackerEvent};
 use common::*;
 
@@ -67,6 +67,57 @@ fn ear_detection_tracker_survives_state_loss() {
     assert_eq!(tracker.update(&state(true, true)), None);
 }
 
+fn worn(left: bool, right: bool) -> State {
+    let mut state = State::default();
+    state.pods.left.is_in_ear = left;
+    state.pods.right.is_in_ear = right;
+    state
+}
+
+#[test]
+fn any_pod_mode_works_with_a_single_pod() {
+    let mut both = EarDetectionTracker::default();
+    let mut any = EarDetectionTracker::default();
+    any.set_mode(EarDetectionMode::AnyPod);
+    for tracker in [&mut both, &mut any] {
+        assert_eq!(tracker.update(&worn(false, false)), None);
+    }
+    // One pod in: only the one-pod mode notices.
+    assert_eq!(both.update(&worn(true, false)), None);
+    assert_eq!(any.update(&worn(true, false)), Some(true));
+    // Second pod in, then one out: only the two-pod mode notices.
+    assert_eq!(both.update(&worn(true, true)), Some(true));
+    assert_eq!(any.update(&worn(true, true)), None);
+    assert_eq!(both.update(&worn(false, true)), Some(false));
+    assert_eq!(any.update(&worn(false, true)), None);
+    // Last pod out.
+    assert_eq!(any.update(&worn(false, false)), Some(false));
+}
+
+#[test]
+fn switching_the_mode_does_not_report_a_change() {
+    let mut tracker = EarDetectionTracker::default();
+    assert_eq!(tracker.update(&worn(true, false)), None);
+    tracker.set_mode(EarDetectionMode::AnyPod);
+    assert_eq!(tracker.update(&worn(true, false)), None);
+    tracker.set_mode(EarDetectionMode::AnyPod);
+    assert_eq!(tracker.update(&worn(false, false)), Some(false));
+}
+
+#[test]
+fn resume_window_respects_the_limit() {
+    let start = Instant::now();
+    let mut window = ResumeWindow::default();
+    assert!(!window.resume(None, start), "nothing was paused");
+    window.paused(start);
+    assert!(window.resume(None, start + secs(36_000)));
+    assert!(!window.resume(None, start), "the pause ended");
+    window.paused(start);
+    assert!(window.resume(Some(secs(300)), start + secs(300)));
+    window.paused(start);
+    assert!(!window.resume(Some(secs(300)), start + secs(301)));
+}
+
 fn connected_tracker(now: Instant) -> DeviceTracker {
     let mut tracker = DeviceTracker::new(Intervals::default(), now);
     tracker.set_rssi_min(-80);
@@ -89,7 +140,7 @@ fn device_tracker_reports_state_lid_and_ears() {
     let mut raw = default_adv(1, -50, Side::Left);
     raw.apple_data[5] &= !(1 << 3);
     let events = tracker.on_advertisement(&raw, now + secs(1));
-    assert!(events.contains(&TrackerEvent::BothInEar(false)), "{events:?}");
+    assert!(events.contains(&TrackerEvent::Wearing(false)), "{events:?}");
 }
 
 #[test]

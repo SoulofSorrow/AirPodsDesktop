@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::trackers::EarDetectionMode;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AppearanceMode {
@@ -32,6 +34,17 @@ pub enum TaskbarBattery {
     Text,
     Icon,
 }
+
+/// AirPods bound before, offered for switching.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnownDevice {
+    pub address: u64,
+    pub name: String,
+}
+
+/// Most AirPods kept in [`Settings::known_devices`].
+pub const MAX_KNOWN_DEVICES: usize = 8;
 
 /// Lowest and highest RSSI floor the settings allow, in dBm.
 pub const RSSI_MIN_RANGE: std::ops::RangeInclusive<i16> = -100..=-50;
@@ -65,6 +78,13 @@ pub struct Settings {
     /// Keep a silent stream open to the bound device, so short sounds start without delay.
     pub low_audio_latency: bool,
     pub taskbar_battery: TaskbarBattery,
+    pub ear_detection_mode: EarDetectionMode,
+    /// Playback paused by ear detection resumes only within this many minutes; 0 means always.
+    pub resume_limit_minutes: u32,
+    /// A Windows notification when an AirPod or the case runs low.
+    pub low_battery_warning: bool,
+    /// AirPods bound before, most recent first, the bound one included.
+    pub known_devices: Vec<KnownDevice>,
 }
 
 impl Default for Settings {
@@ -85,6 +105,10 @@ impl Default for Settings {
             quick_connect_device: String::new(),
             low_audio_latency: false,
             taskbar_battery: TaskbarBattery::Disable,
+            ear_detection_mode: EarDetectionMode::BothPods,
+            resume_limit_minutes: 0,
+            low_battery_warning: true,
+            known_devices: Vec::new(),
         }
     }
 }
@@ -102,7 +126,60 @@ impl Settings {
     #[must_use]
     pub fn sanitized(mut self) -> Self {
         self.rssi_min = self.rssi_min.clamp(*RSSI_MIN_RANGE.start(), *RSSI_MIN_RANGE.end());
+        self.known_devices.retain(|device| device.address != 0);
+        let mut seen = std::collections::HashSet::new();
+        self.known_devices.retain(|device| seen.insert(device.address));
+        self.known_devices.truncate(MAX_KNOWN_DEVICES);
         self
+    }
+
+    /// Binds `address` and puts it first among the known AirPods.
+    pub fn bind(&mut self, address: u64, name: &str) {
+        self.device_address = address;
+        let name = if name.is_empty() {
+            self.known_devices
+                .iter()
+                .find(|device| device.address == address)
+                .map(|device| device.name.clone())
+                .unwrap_or_default()
+        } else {
+            name.to_owned()
+        };
+        self.known_devices.retain(|device| device.address != address);
+        self.known_devices.insert(0, KnownDevice { address, name });
+        self.known_devices.truncate(MAX_KNOWN_DEVICES);
+    }
+
+    /// Records the name of known AirPods, e.g. bound by version 0.7 before names were kept.
+    /// Returns whether anything changed.
+    pub fn remember(&mut self, address: u64, name: &str) -> bool {
+        if address == 0 || name.is_empty() {
+            return false;
+        }
+        match self.known_devices.iter_mut().find(|device| device.address == address) {
+            Some(device) if device.name.is_empty() => {
+                name.clone_into(&mut device.name);
+                true
+            }
+            Some(_) => false,
+            None => {
+                self.known_devices.insert(0, KnownDevice { address, name: name.to_owned() });
+                self.known_devices.truncate(MAX_KNOWN_DEVICES);
+                true
+            }
+        }
+    }
+
+    /// Removes AirPods from the known list; the bound AirPods stay bound.
+    pub fn forget(&mut self, address: u64) {
+        self.known_devices.retain(|device| device.address != address);
+    }
+
+    /// The resume limit as a duration, `None` for no limit.
+    #[must_use]
+    pub fn resume_limit(&self) -> Option<std::time::Duration> {
+        (self.resume_limit_minutes > 0)
+            .then(|| std::time::Duration::from_secs(u64::from(self.resume_limit_minutes) * 60))
     }
 
     /// Loads the settings, or returns `Ok(None)` when the file does not exist yet.
