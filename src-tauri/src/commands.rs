@@ -1,5 +1,6 @@
 //! Commands the frontend calls. Errors reach the frontend as text.
 
+use apd_core::battery_history::History;
 use apd_core::model::Model;
 use apd_core::presentation::Presentation;
 use apd_core::quick_connect::AudioDevice;
@@ -10,7 +11,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::runtime::Message;
 use crate::state::{AppState, UpdateInfo};
-use crate::{autostart, popup, quick_connect, settings_window, update};
+use crate::{autostart, popup, quick_connect, settings_window, shortcuts, update};
 
 type CommandResult<T> = Result<T, String>;
 
@@ -70,6 +71,16 @@ fn apply_settings(app: &AppHandle, previous: &Settings, next: &Settings) -> Comm
 #[tauri::command]
 pub fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> CommandResult<Settings> {
     let previous = state.settings();
+    let (popup, connect) = shortcuts::normalized(&settings.shortcut_popup, &settings.shortcut_connect)?;
+    if popup != previous.shortcut_popup || connect != previous.shortcut_connect {
+        // Register first: a shortcut another app owns must not be saved as if it worked.
+        if let Err(error) = shortcuts::register(&app, &[&popup, &connect]) {
+            if let Err(restore) = shortcuts::register(&app, &[&previous.shortcut_popup, &previous.shortcut_connect]) {
+                log::warn!("Restoring the shortcuts failed: {restore}");
+            }
+            return Err(error);
+        }
+    }
     let next = state.update_settings(&app, |current| {
         let address = current.device_address;
         *current = settings;
@@ -82,6 +93,7 @@ pub fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: Setti
 #[tauri::command]
 pub fn restore_defaults(app: AppHandle, state: State<'_, AppState>) -> CommandResult<Settings> {
     let previous = state.settings();
+    shortcuts::register(&app, &[])?;
     let next = state.update_settings(&app, |current| {
         *current = Settings { device_address: current.device_address, ..Settings::default() };
     })?;
@@ -113,6 +125,12 @@ fn paired_devices() -> CommandResult<Vec<PairedDevice>> {
 #[tauri::command]
 pub async fn list_paired_devices() -> CommandResult<Vec<PairedDevice>> {
     tauri::async_runtime::spawn_blocking(paired_devices).await.map_err(|error| error.to_string())?
+}
+
+/// Battery levels of the last 24 hours and the estimated time left.
+#[tauri::command]
+pub fn get_battery_history(state: State<'_, AppState>) -> History {
+    state.battery_history()
 }
 
 /// Paired Bluetooth audio devices for quick connect; enumeration waits for Windows.

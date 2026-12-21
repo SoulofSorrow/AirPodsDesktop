@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use apd_core::battery_history::{BatteryHistory, History};
 use apd_core::presentation::Presentation;
 use apd_core::settings::Settings;
 use serde::Serialize;
@@ -25,6 +26,7 @@ pub struct AppState {
     settings_path: PathBuf,
     settings: Mutex<Settings>,
     presentation: Mutex<Presentation>,
+    battery_history: Mutex<BatteryHistory>,
     update: Mutex<Option<UpdateInfo>>,
     pub runtime: Runtime,
     pub quick_connect: quick_connect::Handle,
@@ -46,6 +48,7 @@ impl AppState {
             settings_path,
             settings: Mutex::new(settings),
             presentation: Mutex::new(Presentation::default()),
+            battery_history: Mutex::new(BatteryHistory::default()),
             update: Mutex::new(None),
             runtime,
             quick_connect,
@@ -82,6 +85,18 @@ impl AppState {
 
     pub fn set_presentation(&self, presentation: Presentation) {
         *lock(&self.presentation) = presentation;
+    }
+
+    pub fn record_battery(&self, presentation: &Presentation) {
+        lock(&self.battery_history).record(presentation, std::time::SystemTime::now());
+    }
+
+    pub fn clear_battery_history(&self) {
+        lock(&self.battery_history).clear();
+    }
+
+    pub fn battery_history(&self) -> History {
+        lock(&self.battery_history).history()
     }
 
     pub fn update(&self) -> Option<UpdateInfo> {

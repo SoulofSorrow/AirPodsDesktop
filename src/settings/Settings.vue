@@ -6,7 +6,9 @@ import { useI18n } from "vue-i18n";
 import { api, events } from "../api";
 import { nativeName, setLocale } from "../i18n";
 import { setAppearance } from "../theme";
-import type { AppInfo, AudioDevice, KnownDevice, PairedDevice, Settings, UpdateInfo } from "../types";
+import BatteryChart from "../components/BatteryChart.vue";
+import ShortcutInput from "../components/ShortcutInput.vue";
+import type { AppInfo, AudioDevice, BatteryHistory, KnownDevice, PairedDevice, Settings, UpdateInfo } from "../types";
 
 const { t } = useI18n();
 
@@ -20,12 +22,13 @@ const error = ref<string | null>(null);
 const section = ref("general");
 const unlisten: (() => void)[] = [];
 
-const sections = ["general", "features", "device", "about"] as const;
+const sections = ["general", "features", "battery", "device", "about"] as const;
 const sectionTitles: Record<(typeof sections)[number], string> = {
   general: "settings.general",
   features: "settings.features",
   device: "settings.device",
   about: "settings.about",
+  battery: "settings.battery",
 };
 
 const bound = computed(() => (settings.value?.deviceAddress ?? 0) !== 0);
@@ -125,12 +128,32 @@ function open(url: string): void {
   openUrl(url).catch((failure: unknown) => (error.value = describe(failure)));
 }
 
+const history = ref<BatteryHistory | null>(null);
+const historyNow = ref(Date.now() / 1000);
+let historyTimer: number | undefined;
+
+async function refreshHistory(): Promise<void> {
+  history.value = (await run(api.batteryHistory)) ?? null;
+  historyNow.value = Date.now() / 1000;
+}
+
+/** "2 h 15 min" or "45 min". */
+function duration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours > 0 ? `${hours} h ${rest} min` : `${rest} min`;
+}
+
 function show(name: string): void {
   section.value = sections.includes(name as (typeof sections)[number]) ? name : "general";
+  window.clearInterval(historyTimer);
   if (section.value === "device") {
     void refreshDevices();
   } else if (section.value === "features") {
     void refreshAudioDevices();
+  } else if (section.value === "battery") {
+    void refreshHistory();
+    historyTimer = window.setInterval(() => void refreshHistory(), 60_000);
   }
 }
 
@@ -145,7 +168,10 @@ onMounted(async () => {
   show((window as { __APD_SECTION__?: string }).__APD_SECTION__ ?? "general");
 });
 
-onBeforeUnmount(() => unlisten.forEach((stop) => stop()));
+onBeforeUnmount(() => {
+  window.clearInterval(historyTimer);
+  unlisten.forEach((stop) => stop());
+});
 </script>
 
 <template>
@@ -224,6 +250,19 @@ onBeforeUnmount(() => unlisten.forEach((stop) => stop()));
               <option value="icon">{{ t("settings.taskbarBatteryIcon") }}</option>
             </select>
           </label>
+        </div>
+
+        <h2>{{ t("settings.shortcuts") }}</h2>
+        <p class="muted">{{ t("settings.shortcutHint") }}</p>
+        <div class="group">
+          <div class="row">
+            <span>{{ t("settings.shortcutPopup") }}</span>
+            <ShortcutInput :model-value="settings.shortcutPopup" @change="change('shortcutPopup', $event)" />
+          </div>
+          <div class="row">
+            <span>{{ t("settings.shortcutConnect") }}</span>
+            <ShortcutInput :model-value="settings.shortcutConnect" @change="change('shortcutConnect', $event)" />
+          </div>
         </div>
       </section>
 
@@ -319,6 +358,30 @@ onBeforeUnmount(() => unlisten.forEach((stop) => stop()));
               @change="change('lowBatteryWarning', !settings.lowBatteryWarning)"
             />
           </label>
+          <label class="row">
+            <span>
+              {{ t("settings.autoSwitchOutput") }}
+              <small>{{ t("settings.autoSwitchOutputDescription") }}</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              :checked="settings.autoSwitchOutput"
+              @change="change('autoSwitchOutput', !settings.autoSwitchOutput)"
+            />
+          </label>
+          <label class="row">
+            <span>
+              {{ t("settings.muteMic") }}
+              <small>{{ t("settings.muteMicDescription") }}</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              :checked="settings.muteMicWhenRemoved"
+              @change="change('muteMicWhenRemoved', !settings.muteMicWhenRemoved)"
+            />
+          </label>
         </div>
 
         <h2>{{ t("quickConnect.title") }}</h2>
@@ -365,6 +428,18 @@ onBeforeUnmount(() => unlisten.forEach((stop) => stop()));
             />
           </label>
         </div>
+      </section>
+
+      <section v-else-if="section === 'battery'">
+        <h2>{{ t("settings.batteryHistory") }}</h2>
+        <div class="group padded">
+          <BatteryChart v-if="history && history.samples.length > 0" :samples="history.samples" :now="historyNow" />
+          <p v-else class="muted">{{ t("settings.batteryEmpty") }}</p>
+        </div>
+        <p v-if="history?.minutesLeft != null" class="estimate">
+          {{ t("settings.batteryLeft", [duration(history.minutesLeft)]) }}
+        </p>
+        <p v-else-if="history && history.samples.length > 0" class="muted">{{ t("settings.batteryNoEstimate") }}</p>
       </section>
 
       <section v-else-if="section === 'device'">
@@ -565,6 +640,13 @@ button.primary {
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
+}
+.group.padded {
+  padding: 12px 16px;
+}
+.estimate {
+  margin: 10px 0 0;
+  font-weight: 600;
 }
 select.wide {
   flex: none;
