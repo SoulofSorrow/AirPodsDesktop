@@ -5,7 +5,7 @@ use std::time::Instant;
 use crate::advertisement::{resolve_display_name, Advertisement, RawAdvertisement, State};
 use crate::model::Model;
 use crate::state_manager::{Intervals, StateManager};
-use crate::trackers::{EarDetectionMode, EarDetectionTracker, Lid, LidTracker};
+use crate::trackers::{EarDetectionMode, EarDetectionTracker, Lid, LidTracker, WearingSettle};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrackerEvent {
@@ -26,6 +26,7 @@ pub struct DeviceTracker {
     state_manager: StateManager,
     lid: LidTracker,
     ear_detection: EarDetectionTracker,
+    wearing: WearingSettle,
     bound_model: Model,
     device_name: String,
     connected: bool,
@@ -38,6 +39,7 @@ impl DeviceTracker {
             state_manager: StateManager::new(intervals, now),
             lid: LidTracker::default(),
             ear_detection: EarDetectionTracker::default(),
+            wearing: WearingSettle::default(),
             bound_model: Model::Unknown,
             device_name: String::new(),
             connected: false,
@@ -60,6 +62,7 @@ impl DeviceTracker {
 
     pub fn set_ear_detection_mode(&mut self, mode: EarDetectionMode) {
         self.ear_detection.set_mode(mode);
+        self.wearing.reset();
     }
 
     /// Binds a device. `product_id` is its classic Bluetooth product id, `name` its Bluetooth name.
@@ -82,6 +85,7 @@ impl DeviceTracker {
         self.connected = false;
         self.lid.reset();
         self.ear_detection.reset();
+        self.wearing.reset();
         events
     }
 
@@ -97,6 +101,7 @@ impl DeviceTracker {
             // advertised. Forget the last lid state so the next opening always shows the popup.
             self.lid.reset();
             self.ear_detection.reset();
+            self.wearing.reset();
         }
         events
     }
@@ -130,13 +135,13 @@ impl DeviceTracker {
         if let Some(wearing) = self.ear_detection.update(&update.new_state) {
             let pods = &update.new_state.pods;
             log::info!(
-                "Ear detection: {} (left in ear: {}, right in ear: {}).",
-                if wearing { "AirPods on" } else { "AirPods off" },
+                "Ear detection sees: left in ear: {}, right in ear: {}.",
                 pods.left.is_in_ear,
                 pods.right.is_in_ear
             );
-            events.push(TrackerEvent::Wearing(wearing));
+            self.wearing.change(wearing, now);
         }
+        events.extend(self.settled_wearing(now));
         events
     }
 
@@ -144,10 +149,15 @@ impl DeviceTracker {
     pub fn tick(&mut self, now: Instant) -> Vec<TrackerEvent> {
         if self.state_manager.tick(now) {
             self.lid.on_lost(now);
-            vec![TrackerEvent::Disconnected]
-        } else {
-            Vec::new()
+            return vec![TrackerEvent::Disconnected];
         }
+        self.settled_wearing(now).into_iter().collect()
+    }
+
+    fn settled_wearing(&mut self, now: Instant) -> Option<TrackerEvent> {
+        let wearing = self.wearing.poll(now)?;
+        log::info!("Ear detection: {}.", if wearing { "AirPods on" } else { "AirPods off" });
+        Some(TrackerEvent::Wearing(wearing))
     }
 }
 

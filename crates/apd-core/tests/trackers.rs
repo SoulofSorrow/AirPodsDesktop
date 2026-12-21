@@ -2,7 +2,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use apd_core::trackers::{EarDetectionMode, EarDetectionTracker, Lid, LidTracker, ResumeWindow};
+use apd_core::trackers::{EarDetectionMode, EarDetectionTracker, Lid, LidTracker, ResumeWindow, WearingSettle};
 use apd_core::{DeviceTracker, Intervals, Side, State, TrackerEvent};
 use common::*;
 
@@ -143,7 +143,43 @@ fn device_tracker_reports_state_lid_and_ears() {
     let mut raw = default_adv(1, -50, Side::Left);
     raw.apple_data[5] &= !(1 << 3);
     let events = tracker.on_advertisement(&raw, now + secs(1));
-    assert!(events.contains(&TrackerEvent::Wearing(false)), "{events:?}");
+    assert!(!events.contains(&TrackerEvent::Wearing(false)), "not before it held: {events:?}");
+    assert_eq!(tracker.tick(now + secs(2)), vec![TrackerEvent::Wearing(false)]);
+}
+
+#[test]
+fn device_tracker_ignores_wearing_that_flips_back() {
+    let now = Instant::now();
+    let mut tracker = connected_tracker(now);
+    let worn = default_adv(1, -50, Side::Left);
+    let mut out = worn.clone();
+    out.apple_data[5] &= !(1 << 3);
+    tracker.on_advertisement(&worn, now);
+
+    tracker.on_advertisement(&out, now + secs(1));
+    tracker.on_advertisement(&worn, now + Duration::from_millis(1500));
+    assert!(tracker.tick(now + secs(3)).is_empty(), "a flip back within a second is ignored");
+}
+
+#[test]
+fn wearing_settle_reports_only_lasting_changes() {
+    let start = Instant::now();
+    let mut settle = WearingSettle::default();
+    settle.change(false, start);
+    assert_eq!(settle.poll(start + Duration::from_millis(999)), None);
+    assert_eq!(settle.poll(start + secs(1)), Some(false));
+    assert_eq!(settle.poll(start + secs(2)), None, "reported once");
+
+    settle.change(true, start + secs(3));
+    settle.change(false, start + secs(3));
+    assert_eq!(settle.poll(start + secs(5)), None, "flipped back to the reported value");
+
+    settle.change(true, start + secs(6));
+    settle.change(true, start + Duration::from_millis(6500));
+    assert_eq!(settle.poll(start + secs(7)), Some(true), "a repeated value keeps its start");
+    settle.reset();
+    settle.change(false, start + secs(8));
+    assert_eq!(settle.poll(start + secs(9)), Some(false));
 }
 
 #[test]

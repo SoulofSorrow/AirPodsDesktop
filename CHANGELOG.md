@@ -8,7 +8,8 @@ Changes up to v0.7.0 are described in the
 Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20-rust-tauri-rewrite.md),
 [docs/changes/2026-12-21-remaining-features.md](docs/changes/2026-12-21-remaining-features.md),
 [docs/changes/2026-12-21-proposed-features.md](docs/changes/2026-12-21-proposed-features.md),
-[docs/changes/2026-12-21-ear-detection-logging.md](docs/changes/2026-12-21-ear-detection-logging.md)
+[docs/changes/2026-12-21-ear-detection-logging.md](docs/changes/2026-12-21-ear-detection-logging.md),
+[docs/changes/2026-12-21-ear-detection-settle.md](docs/changes/2026-12-21-ear-detection-settle.md)
 
 ### Added
 
@@ -25,6 +26,8 @@ Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20
 
 - The log no longer says playback was paused too long ago when nothing was paused; ear detection
   and media pausing log what they see.
+- Ear detection no longer pauses and resumes several times a second, or when the case closes: a
+  change counts once it held for one second.
 
 ### Fixed
 
