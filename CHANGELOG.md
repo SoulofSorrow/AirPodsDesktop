@@ -6,13 +6,19 @@ Changes up to v0.7.0 are described in the
 ## [Unreleased]
 
 Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20-rust-tauri-rewrite.md),
-[docs/changes/2026-12-21-remaining-features.md](docs/changes/2026-12-21-remaining-features.md)
+[docs/changes/2026-12-21-remaining-features.md](docs/changes/2026-12-21-remaining-features.md),
+[docs/changes/2026-12-21-proposed-features.md](docs/changes/2026-12-21-proposed-features.md)
 
 ### Added
 
 - Quick Connect, automatic connection on playback, low audio latency and the battery in the taskbar,
   as in version 0.7. Their settings are taken over from 0.7. Quick connect messages appear in the
   battery popup.
+- Ear detection with one AirPod: playback pauses when the last worn AirPod comes out.
+- A limit for resuming playback paused by ear detection (always, or within 5 to 120 minutes).
+- A Windows notification once when an AirPod or the case drops to 20% or less.
+- Switching between up to eight known AirPods in the settings and the tray menu.
+- The supported devices in the README.
 
 ### Changed
 

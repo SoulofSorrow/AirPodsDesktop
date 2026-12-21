@@ -17,6 +17,7 @@ Contributor conventions are in `AGENTS.md` at the repository root.
 | `changes/2026-12-20-release-makefile.md` | Release Makefile in the shared project layout (Qt version) |
 | `changes/2026-12-20-rust-tauri-rewrite.md` | Rewrite in Rust with Tauri and Vue |
 | `changes/2026-12-21-remaining-features.md` | Quick Connect, low audio latency and taskbar battery |
+| `changes/2026-12-21-proposed-features.md` | One-AirPod ear detection, resume limit, low battery warning, switching AirPods |
 
 ## Change file template
 

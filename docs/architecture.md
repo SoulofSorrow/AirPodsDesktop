@@ -85,6 +85,24 @@ taskbar's `ReBarWindow32`, drawn with GDI text and premultiplied pixels and hand
 `UpdateLayeredWindow`. Before Windows 11 it shrinks `MSTaskSwWClass` to make room and restores it
 when hidden or closed. Left click toggles the popup, right click opens the settings.
 
+## Ear detection, resume limit and battery warning
+
+`EarDetectionTracker` turns states into `TrackerEvent::Wearing`: with `earDetectionMode` `bothPods`
+both AirPods must be in the ears, with `anyPod` one is enough. Taking them off pauses all playing
+media sessions and starts a `ResumeWindow`; putting them on resumes only those sessions, and only
+within `resumeLimitMinutes` (0 = always). Otherwise `MediaController::forget` drops them.
+
+Every published presentation goes through `LowBatteryAlert`: a part at 20% or less that is not
+charging warns once (`notify::low_battery`, a Windows notification through
+`tauri-plugin-notification`) and re-arms when it charges or rises above 25%.
+
+## Known AirPods
+
+`Settings::bind` puts the bound AirPods first in `knownDevices` (at most eight). The device thread
+fills in the name of AirPods bound by version 0.7 when it finds them (`Settings::remember`). With
+two or more known AirPods the tray menu has a "Switch AirPods" submenu; menu ids are
+`switch:<address>`. Forgetting removes an entry without unbinding.
+
 ## Settings
 
 File: `%APPDATA%\com.soulofsorrow.airpodsdesktop\settings.json`, written atomically (temporary file,
