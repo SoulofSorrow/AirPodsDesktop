@@ -14,6 +14,11 @@ Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20
   as in version 0.7. Their settings are taken over from 0.7. Quick connect messages appear in the
   battery popup.
 
+### Fixed
+
+- The settings window no longer stays white when opened from the popup or the tray menu.
+- A tray click opens the popup reliably after it was dismissed by clicking elsewhere.
+
 ### Changed
 
 - Rewritten in Rust with Tauri and a Vue frontend. The app no longer ships Qt and FFmpeg; the
