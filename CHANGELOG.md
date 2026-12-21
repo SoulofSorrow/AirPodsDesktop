@@ -26,8 +26,9 @@ Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20
 
 - The log no longer says playback was paused too long ago when nothing was paused; ear detection
   and media pausing log what they see.
-- Ear detection no longer pauses and resumes several times a second, or when the case closes: a
-  change counts once it held for one second.
+- Ear detection no longer pauses and resumes several times a second, or when the case closes:
+  each AirPod's own report decides whether it is in the ear, and a change counts once it held for
+  one second.
 
 ### Fixed
 

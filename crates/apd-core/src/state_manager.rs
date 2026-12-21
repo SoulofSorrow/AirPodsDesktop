@@ -19,7 +19,11 @@ const MAX_BATTERY_STEP: i16 = 10;
 const STRONGER_SOURCE_DB: i16 = 10;
 const MAX_PLAUSIBLE_RSSI_DIFF: i16 = 50;
 
+/// How much newer the other pod's report may be before a pod's own in-ear bit counts as stale.
+const OWN_REPORT_MAX_LAG: Duration = Duration::from_secs(3);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+
 pub struct Intervals {
     /// How long the whole device may stay silent before it is reported lost.
     pub lost: Duration,
@@ -264,7 +268,7 @@ impl StateManager {
         };
 
         let model_source = pick(&|state| state.model != Model::Unknown);
-        let new_state = State {
+        let mut new_state = State {
             model: model_source.model,
             color: model_source.color,
             pods: crate::advertisement::PodsState {
@@ -274,6 +278,20 @@ impl StateManager {
             case_box: pick(&|state| state.case_box.battery.available()).case_box.clone(),
             display_name: String::new(),
         };
+        // A pod's bit for itself is current; the bit it sends for the other pod can be old. A pod
+        // lying in the case keeps saying the worn one is out, so take each pod's in-ear flag from
+        // its own report, unless the other report is clearly newer (the pod stopped advertising).
+        let own_in_ear = |own: (&AdvState, Option<Instant>), other: Option<Instant>, in_ear: fn(&State) -> bool| {
+            let own_at = own.1?;
+            let fresh = other.is_none_or(|other_at| other_at.saturating_duration_since(own_at) <= OWN_REPORT_MAX_LAG);
+            fresh.then(|| in_ear(&own.0.state))
+        };
+        if let Some(in_ear) = own_in_ear(left, right.1, |state| state.pods.left.is_in_ear) {
+            new_state.pods.left.is_in_ear = in_ear;
+        }
+        if let Some(in_ear) = own_in_ear(right, left.1, |state| state.pods.right.is_in_ear) {
+            new_state.pods.right.is_in_ear = in_ear;
+        }
 
         if self.cached_state.as_ref() == Some(&new_state) {
             return None;
