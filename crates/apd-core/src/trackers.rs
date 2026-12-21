@@ -133,6 +133,46 @@ impl EarDetectionTracker {
     }
 }
 
+/// How long a new wearing value must hold before it counts. The two AirPods advertise in turn,
+/// and a report that is a moment old can contradict the other one; closing the lid also sends a
+/// few such reports.
+pub const WEARING_SETTLE: Duration = Duration::from_secs(1);
+
+/// Reports a wearing change only after it held for [`WEARING_SETTLE`], so that reports flipping
+/// back and forth within a second neither pause nor resume playback.
+#[derive(Debug, Default)]
+pub struct WearingSettle {
+    reported: Option<bool>,
+    pending: Option<(bool, Instant)>,
+}
+
+impl WearingSettle {
+    /// A raw wearing change from [`EarDetectionTracker::update`].
+    pub fn change(&mut self, wearing: bool, now: Instant) {
+        let reported = *self.reported.get_or_insert(!wearing);
+        if wearing == reported {
+            self.pending = None;
+        } else if self.pending.is_none_or(|(pending, _)| pending != wearing) {
+            self.pending = Some((wearing, now));
+        }
+    }
+
+    /// The new value once it held long enough.
+    pub fn poll(&mut self, now: Instant) -> Option<bool> {
+        let (wearing, since) = self.pending?;
+        if now.saturating_duration_since(since) < WEARING_SETTLE {
+            return None;
+        }
+        self.pending = None;
+        self.reported = Some(wearing);
+        Some(wearing)
+    }
+
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
 /// Decides whether playback paused by ear detection may resume: not when it was paused longer
 /// ago than the limit, so putting the AirPods on in the evening does not restart the morning's
 /// podcast.
