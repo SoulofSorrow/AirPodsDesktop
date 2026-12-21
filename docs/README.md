@@ -18,6 +18,7 @@ Contributor conventions are in `AGENTS.md` at the repository root.
 | `changes/2026-12-20-release-makefile.md` | Release Makefile in the shared project layout (Qt version) |
 | `changes/2026-12-20-rust-tauri-rewrite.md` | Rewrite in Rust with Tauri and Vue |
 | `changes/2026-12-21-test-merge-guide.md` | Manual test plan and merge order |
+| `changes/2026-12-21-settings-window-deadlock.md` | Settings window stayed white on Windows |
 
 ## Change file template
 

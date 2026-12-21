@@ -7,6 +7,10 @@ Changes up to v0.7.0 are described in the
 
 Details: [docs/changes/2026-12-20-rust-tauri-rewrite.md](docs/changes/2026-12-20-rust-tauri-rewrite.md)
 
+### Fixed
+
+- The settings window no longer stays white when opened from the popup or the tray menu.
+
 ### Changed
 
 - Rewritten in Rust with Tauri and a Vue frontend. The app no longer ships Qt and FFmpeg; the
