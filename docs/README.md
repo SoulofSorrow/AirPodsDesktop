@@ -5,6 +5,7 @@
 | `architecture.md` | Crates, threads, data flow, windows, settings file and logs |
 | `assets.md` | Animations, stills and translations: formats and how they were converted |
 | `Release.md` | Release process with the Makefile and the CI workflow |
+| `Testing.md` | Manual tests per branch and the merge order of the open pull requests |
 | `changes/` | One file per change set, named `YYYY-MM-DD-<short-slug>.md` |
 
 Contributor conventions are in `AGENTS.md` at the repository root.
@@ -16,6 +17,7 @@ Contributor conventions are in `AGENTS.md` at the repository root.
 | `changes/2026-12-20-review-fixes.md` | Reliability fixes from a code review after v0.7.0 (Qt version) |
 | `changes/2026-12-20-release-makefile.md` | Release Makefile in the shared project layout (Qt version) |
 | `changes/2026-12-20-rust-tauri-rewrite.md` | Rewrite in Rust with Tauri and Vue |
+| `changes/2026-12-21-test-merge-guide.md` | Manual test plan and merge order |
 
 ## Change file template
 
